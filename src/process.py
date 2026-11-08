@@ -21,6 +21,17 @@ STATUTS = {
 }
 
 
+def ecrire_csv(df: pd.DataFrame, chemin: Path) -> None:
+    """Écrit d'abord un fichier temporaire, puis le renomme d'un coup.
+
+    Comme launch.sh relance le traitement pendant que l'interface tourne,
+    l'interface ne doit jamais tomber sur un fichier à moitié écrit.
+    """
+    temporaire = chemin.with_suffix(".tmp")
+    df.to_csv(temporaire, index=False)
+    temporaire.replace(chemin)
+
+
 def main() -> None:
     if len(sys.argv) != 3:
         print("Usage : python src/process.py <csv_brut> <dossier_sortie>", file=sys.stderr)
@@ -54,7 +65,6 @@ def main() -> None:
         ["id_pdc", "statut", "statut_pdc", "last_updated",
          "arrondissement", "adresse_station", "lat", "lon"]
     ]
-    bornes.to_csv(sortie / "bornes.csv", index=False)
 
     # 5. Une ligne par station : combien de bornes, combien disponibles, combien en maintenance
     stations = (
@@ -71,7 +81,9 @@ def main() -> None:
             nb_maintenance=("maintenance", "sum"),
         )
     )
-    stations.to_csv(sortie / "stations.csv", index=False)
+    # On écrit bornes.csv en dernier : sa date sert à l'interface pour afficher la fraîcheur des données
+    ecrire_csv(stations, sortie / "stations.csv")
+    ecrire_csv(bornes, sortie / "bornes.csv")
 
     print("Répartition des statuts :")
     print(bornes["statut"].value_counts().to_string())

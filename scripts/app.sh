@@ -7,8 +7,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 LOG_FILE="$ROOT_DIR/logs/app.log"
-IMAGE_NAME="borne-ok"
-CONTAINER_NAME="borne-ok-app"
+IMAGE_NAME="prise-libre"
+CONTAINER_NAME="prise-libre-app"
 PORT=8501
 
 log() {

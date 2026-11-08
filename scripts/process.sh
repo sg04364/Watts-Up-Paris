@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 LOG_FILE="$ROOT_DIR/logs/process.log"
-IMAGE_NAME="borne-ok"
+IMAGE_NAME="prise-libre"
 RAW_FILE="$ROOT_DIR/data/raw/belib.csv"
 
 log() {
