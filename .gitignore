@@ -1,0 +1,15 @@
+# Données générées par la collecte et le traitement (recréées par create_target.sh)
+data/raw/
+data/processed/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
