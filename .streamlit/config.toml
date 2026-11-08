@@ -1,0 +1,7 @@
+# Thème Streamlit de « Prise Libre » (complété par src/style.css)
+[theme]
+base = "light"
+primaryColor = "#22A55B"
+backgroundColor = "#FFF8EC"
+secondaryBackgroundColor = "#FFEFC2"
+textColor = "#17171A"
