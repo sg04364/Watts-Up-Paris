@@ -1,6 +1,7 @@
-# Données générées par la collecte et le traitement (recréées par create_target.sh)
+# Données générées par le pipeline (recréées par create_target.sh et launch.sh)
 data/raw/
-data/processed/
+data/clean/
+data/transformed/
 logs/
 
 # Python

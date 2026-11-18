@@ -7,7 +7,7 @@ set -euo pipefail
 # Racine du projet = dossier parent de scripts/, quel que soit l'endroit d'où on lance le script
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-for dir in data/raw data/processed logs; do
+for dir in data/raw data/clean data/transformed logs; do
     mkdir -p "$ROOT_DIR/$dir"
     echo "  ok : $dir/"
 done

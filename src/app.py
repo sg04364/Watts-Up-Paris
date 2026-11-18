@@ -1,14 +1,17 @@
 """app.py — Étape 3 du pipeline : l'interface Streamlit « Prise Libre ».
 
-Lancée dans Docker par scripts/app.sh. Lit les fichiers produits par process.py :
-  - bornes.csv   → chiffres clés et carte des bornes
-  - stations.csv → stations proches d'une adresse, mur des bornes en panne
+Lancée dans Docker par scripts/app.sh. Ne fait aucun calcul sur les données : elle affiche
+les fichiers déjà préparés par transform.py dans data/transformed/ :
+  - repartition.csv → en-tête (part de bornes libres, barre des statuts)
+  - stations.csv    → les 3 stations les plus proches d'une adresse
+  - bornes.csv      → la carte
+  - pannes.csv      → le mur des bornes en panne
+Seule la recherche des stations proches se calcule ici, car elle dépend de l'adresse tapée.
 Le style (couleurs, polices, cartes) est défini dans src/style.css.
 """
 
 import html
 import os
-import re
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -22,9 +25,8 @@ from streamlit_searchbox import st_searchbox
 
 from geo import minutes_a_pied, stations_proches, suggestions_adresses
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", "/data/processed"))
-BORNES_CSV = DATA_DIR / "bornes.csv"
-STATIONS_CSV = DATA_DIR / "stations.csv"
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/data/transformed"))
+FICHIERS = ["repartition", "stations", "bornes", "pannes"]
 STYLE_CSS = Path(__file__).parent / "style.css"
 
 COULEURS = {
@@ -48,16 +50,6 @@ ZOOM_STATION = 17.5  # après un clic sur « Voir sur la carte »
 def charger(chemin: Path, date_fichier: float) -> pd.DataFrame:
     """Lit un CSV. date_fichier fait partie de la clé du cache : si le fichier est régénéré, il est relu."""
     return pd.read_csv(chemin)
-
-
-def adresse_courte(adresse: str) -> str:
-    """'36 rue Claude bernard 75005 PARIS' → '36 rue Claude bernard' (le code postal est affiché à part)."""
-    return re.sub(r"\s*\b75\d{3}\b.*$", "", adresse).strip()
-
-
-def arrondissement_court(arrondissement: str) -> str:
-    """'05e Arrondissement' → '5e'."""
-    return arrondissement.replace(" Arrondissement", "").lstrip("0")
 
 
 def jauge(nb_libres: int, nb_total: int, maximum: int = 12) -> str:
@@ -92,13 +84,14 @@ def bloc(contenu_html: str) -> None:
 st.set_page_config(page_title="Prise Libre", page_icon="🔌", layout="wide")
 bloc(f"<style>{STYLE_CSS.read_text(encoding='utf-8')}</style>")
 
-if not BORNES_CSV.exists() or not STATIONS_CSV.exists():
+chemins = {nom: DATA_DIR / f"{nom}.csv" for nom in FICHIERS}
+if not all(chemin.exists() for chemin in chemins.values()):
     st.error("Données introuvables. Lancez d'abord le pipeline : `bash launch.sh`")
     st.stop()
 
-bornes = charger(BORNES_CSV, BORNES_CSV.stat().st_mtime)
-stations = charger(STATIONS_CSV, STATIONS_CSV.stat().st_mtime)
-maj = datetime.fromtimestamp(BORNES_CSV.stat().st_mtime, ZoneInfo("Europe/Paris"))
+donnees = {nom: charger(chemin, chemin.stat().st_mtime) for nom, chemin in chemins.items()}
+repartition, stations, bornes, pannes = (donnees[nom] for nom in FICHIERS)
+maj = datetime.fromtimestamp(chemins["repartition"].stat().st_mtime, ZoneInfo("Europe/Paris"))
 
 # Fraîcheur des données : on dit honnêtement de quand elles datent
 age_min = int((datetime.now(ZoneInfo("Europe/Paris")) - maj).total_seconds() // 60)
@@ -109,15 +102,14 @@ else:
     badge = f'<div class="pl-badge pl-badge-vieux">⏳ Données Belib\' de {maj:%H:%M} · il y a {depuis}</div>'
 
 # 1. En-tête : nom, accroche calculée en direct, barre de répartition des statuts
-compte = bornes["statut"].value_counts()
-total = len(bornes)
-part_libre = round(100 * compte.get("Disponible", 0) / total) if total else 0
+statuts = repartition.set_index("statut")
+part_libre = round(statuts.loc["Disponible", "part"])
 segments = "".join(
-    f'<div style="width:{100 * compte.get(s, 0) / total:.2f}%;background:{c}"></div>'
-    for s, c in COULEURS.items() if compte.get(s, 0)
+    f'<div style="width:{statuts.loc[s, "part"]}%;background:{c}"></div>'
+    for s, c in COULEURS.items() if statuts.loc[s, "nombre"] > 0
 )
 legende = "".join(
-    f'<span><i style="background:{c}"></i>{s} <b>{int(compte.get(s, 0))}</b></span>'
+    f'<span><i style="background:{c}"></i>{s} <b>{statuts.loc[s, "nombre"]}</b></span>'
     for s, c in COULEURS.items()
 )
 bloc(f"""
@@ -181,8 +173,8 @@ if depart is not None:
                 bloc(f"""
 <div class="pl-carte{' pl-premiere' if rang == 0 else ''}">
   <div class="pl-carte-haut"><span class="pl-medaille">{MEDAILLES[rang]}</span>
-    <span class="pl-arr">{arrondissement_court(s["arrondissement"])}</span></div>
-  <div class="pl-adresse">{html.escape(adresse_courte(s["adresse_station"]))}</div>
+    <span class="pl-arr">{s["arr"]}</span></div>
+  <div class="pl-adresse">{html.escape(s["adresse_courte"])}</div>
   {jauge(libres, total_station)}
   <div class="pl-libres"><b>{libres}</b> libre{"s" if libres > 1 else ""} sur {total_station}</div>
   <div class="pl-distance">🚶 {round(s["distance_km"] * 1000, -1):.0f} m · ~{minutes_a_pied(s["distance_km"])} min</div>
@@ -203,7 +195,7 @@ else:
 bloc(f'<h2 class="pl-section">{"🗺️ Autour de toi" if vous is not None else "🗺️ Paris, borne par borne"}</h2>')
 seulement_libres = st.toggle("Montrer seulement les bornes libres")
 points = bornes[bornes["statut"] == "Disponible"] if seulement_libres else bornes
-points = points[["lat", "lon", "adresse_station", "statut"]].assign(
+points = points.assign(
     couleur=points["statut"].map(lambda statut: rgb(COULEURS[statut]))
 )
 
@@ -240,23 +232,20 @@ if vous is not None:
     bloc('<p class="pl-note">🔵 Ton point de départ · 🟡 Les 3 stations conseillées · survole un point pour voir son adresse</p>')
 
 # 4. Le mur des bornes en panne
-en_panne = stations[stations["nb_maintenance"] > 0].sort_values(
-    ["nb_maintenance", "nb_bornes"], ascending=[False, True]
-)
 lignes = "".join(
     f"""<div class="pl-panne">
   <span class="pl-rang">{rang}</span>
-  <span class="pl-panne-adresse">{html.escape(adresse_courte(s["adresse_station"]))}
-    <span class="pl-arr">{arrondissement_court(s["arrondissement"])}</span></span>
+  <span class="pl-panne-adresse">{html.escape(s["adresse_courte"])}
+    <span class="pl-arr">{s["arr"]}</span></span>
   <span class="pl-cles">{"🔧" * min(int(s["nb_maintenance"]), 8)}</span>
   <span class="pl-panne-nb"><b>{int(s["nb_maintenance"])}</b>/{int(s["nb_bornes"])}</span>
 </div>"""
-    for rang, (_, s) in enumerate(en_panne.head(5).iterrows(), start=1)
+    for rang, (_, s) in enumerate(pannes.head(5).iterrows(), start=1)
 )
 bloc(f"""
 <h2 class="pl-section">🔧 Le mur des bornes en panne</h2>
-<p class="pl-sous-titre"><b>{len(en_panne)}</b> station{"s" if len(en_panne) > 1 else ""} sur {len(stations)}
-{"ont" if len(en_panne) > 1 else "a"} au moins une borne en maintenance en ce moment. Le top 5 :</p>
+<p class="pl-sous-titre"><b>{len(pannes)}</b> station{"s" if len(pannes) > 1 else ""} sur {len(stations)}
+{"ont" if len(pannes) > 1 else "a"} au moins une borne en maintenance en ce moment. Le top 5 :</p>
 <div class="pl-mur">{lignes or "<p>Aucune borne en panne. Champagne ! 🥂</p>"}</div>
 """)
 
