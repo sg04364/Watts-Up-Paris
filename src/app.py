@@ -71,13 +71,16 @@ def jauge(nb_libres: int, nb_total: int, maximum: int = 12) -> str:
     return f'<div class="pl-jauge">{"".join(cases)}{plus}</div>'
 
 
-def numero_arrondissement(texte: str) -> int | None:
-    """Numéro d'arrondissement tiré d'un code postal ('... 75005 Paris' → 5) ou d'un libellé ('5e', '1er' → 5)."""
-    code_postal = re.search(r"\b750(\d{2})\b", texte)
-    if code_postal:
-        return int(code_postal.group(1))
-    debut = re.match(r"\s*(\d+)", texte)
-    return int(debut.group(1)) if debut else None
+def arrondissement_adresse(adresse: str) -> int | None:
+    """Arrondissement lu dans le code postal d'une adresse : '… 75005 Paris' → 5, '… 75116 Paris' → 16.
+
+    Rien d'autre n'est lu : le numéro de rue ('5 Rue …') ne doit pas passer pour un arrondissement.
+    """
+    code_postal = re.search(r"\b75(?:0(\d{2})|1(16))\b", adresse)
+    if not code_postal:
+        return None
+    numero = int(code_postal.group(1) or code_postal.group(2))
+    return numero if 1 <= numero <= 20 else None
 
 
 def zone_carte(numero: int | None) -> int | None:
@@ -126,7 +129,7 @@ else:
     depuis = f"{age_min} min" if age_min < 60 else f"{age_min // 60} h {age_min % 60:02d}"
     badge = f'<div class="pl-badge pl-badge-vieux">Données Belib\' de {maj:%H:%M} · il y a {depuis}</div>'
 
-# 1. En-tête : nom, accroche calculée en direct, barre de répartition des statuts
+# Page, partie A — En-tête : nom, accroche calculée en direct, barre de répartition des statuts
 statuts = repartition.set_index("statut")
 part_libre = round(statuts.loc["Disponible", "part"])
 segments = "".join(
@@ -147,7 +150,7 @@ bloc(f"""
 </div>
 """)
 
-# 2. Recherche d'abord : adresse (avec suggestions) ou géolocalisation → les 3 stations les plus proches
+# Page, partie B — Recherche : adresse (avec suggestions) ou géolocalisation → les 3 stations les plus proches
 bloc('<h2 class="pl-question">Où veux-tu te brancher ?</h2>')
 colonne_recherche, colonne_geo = st.columns([4, 1], vertical_alignment="bottom")
 with colonne_recherche:
@@ -188,10 +191,14 @@ if depart is not None:
     bloc(f'<p class="pl-reconnue">Départ : <b>{html.escape(libelle)}</b></p>')
 
     # L'arrondissement de la personne (affiché juste avant la carte) : celui du code postal de l'adresse, sinon celui de la station la plus proche
-    mon_arr = zone_carte(numero_arrondissement(libelle))
+    # Sans code postal parisien (géolocalisation, 75116…), on prend la zone de la station la plus proche,
+    # seulement si elle est à moins de 2 km : une adresse hors de Paris n'a pas d'arrondissement.
+    mon_arr = zone_carte(arrondissement_adresse(libelle))
     if mon_arr is None and not stations.empty:
-        la_plus_proche = distance_km(lat, lon, stations["lat"], stations["lon"]).idxmin()
-        mon_arr = stations.loc[la_plus_proche, "zone"] if pd.notna(stations.loc[la_plus_proche, "zone"]) else None
+        distances = distance_km(lat, lon, stations["lat"], stations["lon"])
+        la_plus_proche = distances.idxmin()
+        if distances[la_plus_proche] <= 2 and pd.notna(stations.loc[la_plus_proche, "zone"]):
+            mon_arr = int(stations.loc[la_plus_proche, "zone"])
     chez_moi = arrondissements[arrondissements["zone"] == mon_arr]
     if not chez_moi.empty:
         a = chez_moi.iloc[0]
@@ -226,21 +233,14 @@ if depart is not None:
                     st.session_state["station_zoomee"] = (s["lat"], s["lon"])
         bloc('<p class="pl-note">Temps à pied estimé à vol d\'oiseau, à 5 km/h.</p>')
 
-# 3. La carte : tout Paris par défaut, zoomée sur ton quartier ou sur la station choisie
+# Page, partie C — La carte des bornes : tout Paris par défaut, zoomée sur ton quartier ou sur la station choisie
 # Le bilan de l'arrondissement de la personne, juste avant la carte
 if bilan_quartier:
     bloc(bilan_quartier)
 
 bloc('<h2 class="pl-section">La carte des bornes</h2>')
 bloc('<p class="pl-sous-titre">Chaque point est une borne. Survole un point pour voir son adresse et son état.</p>')
-colonne_filtre, colonne_recentrer = st.columns([3, 1], vertical_alignment="center")
-with colonne_filtre:
-    seulement_libres = st.toggle("Montrer seulement les bornes libres")
-with colonne_recentrer:
-    # Revient à la vue de départ (ton quartier, sinon tout Paris) après avoir zoomé ou déplacé la carte
-    if st.button("Recentrer la carte", use_container_width=True):
-        st.session_state.pop("station_zoomee", None)
-        st.session_state["recentrages"] = st.session_state.get("recentrages", 0) + 1
+seulement_libres = st.toggle("Montrer seulement les bornes libres")
 
 station_zoomee = st.session_state.get("station_zoomee")
 if station_zoomee is not None:
@@ -283,8 +283,6 @@ st.pydeck_chart(
         tooltip={"text": "{adresse_station}\n{statut}"},
     ),
     use_container_width=True,
-    # Une nouvelle clé recrée la carte : c'est ce qui la remet à la vue de départ si on l'a déplacée à la main
-    key=f"carte_bornes_{st.session_state.get('recentrages', 0)}",
 )
 if vous is not None:
     bloc(
@@ -292,7 +290,7 @@ if vous is not None:
         '<span><i style="background:#FFD60A"></i>Les 3 stations conseillées</span></p>'
     )
 
-# 4. Les arrondissements sur une carte de Paris : couleur selon le score, part de bornes libres, pannes
+# Page, partie D — Les arrondissements sur une carte de Paris : couleur selon le score, part de bornes libres, pannes
 def couleur_score(score: float, moyenne: float, ecart: float) -> str:
     """Rose sous la moyenne de Paris, blanc autour, vert au-dessus (même dégradé que la légende)."""
     t = max(-1.0, min(1.0, (score - moyenne) / ecart)) if ecart else 0.0
