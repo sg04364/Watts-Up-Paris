@@ -1,0 +1,3 @@
+# Les scripts bash gardent des fins de ligne Linux (LF), même quand le dépôt est cloné sous Windows.
+# Sans ça, Git pourrait les convertir au format Windows (CRLF) et bash refuserait de les lancer.
+*.sh text eol=lf

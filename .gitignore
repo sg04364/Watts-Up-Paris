@@ -1,0 +1,16 @@
+# Données générées par le pipeline (recréées par create_target.sh et launch.sh)
+data/raw/
+data/clean/
+data/transformed/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
+
+# VS Code
+.vscode/
