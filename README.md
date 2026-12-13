@@ -6,7 +6,7 @@ Watt's Up Paris est une application web qui affiche l'état en direct des quelqu
 
 1. **Combien de bornes sont libres en ce moment à Paris ?** Une barre en haut de page montre la part de bornes disponibles, occupées, en maintenance ou dans un autre état.
 2. **Où me brancher près de chez moi ?** On tape une adresse, ou on se géolocalise, et l'app propose les 3 stations les plus proches qui ont au moins une borne libre, avec la distance et le temps de marche.
-3. **Quelles stations sont en panne ?** Le « mur des bornes en panne » classe les stations qui ont le plus de bornes en maintenance.
+3. **Dans quel arrondissement se brancher ?** Une carte des arrondissements les colore du rose (à éviter) au vert (idéal) selon leurs bornes libres et leurs pannes. Le meilleur du moment est entouré en noir, celui de la personne en bleu.
 
 Les données viennent de l'API ouverte de la Ville de Paris ([Paris Data — Belib' temps réel](https://opendata.paris.fr/explore/dataset/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/)). Elles sont récupérées à nouveau à chaque lancement de l'application.
 
@@ -129,7 +129,7 @@ L'application suit une architecture en **pipeline ETL** (*Extract, Transform, Lo
                                                                                     │  repartition.csv
                                                                                     │  stations.csv
                                                                                     │  bornes.csv
-                                                                                    │  pannes.csv
+                                                                                    │  arrondissements.csv
                                                                                     ▼
                                                                           ┌──────────────────┐
                                                         navigateur  ◀──── │ 4. app           │
@@ -172,10 +172,10 @@ Aucune clé d'API n'est nécessaire : les trois services externes (Paris Open Da
 
 **Docker** sert au déploiement. Le `Dockerfile` construit une image unique, `watts-up-paris`, dans laquelle tourne **tout** le pipeline :
 
-1. Il part de l'image officielle `python:3.12-slim` (Linux minimal avec Python 3.12).
+1. Il part de l'image officielle `python:3.12-slim-trixie` : un Linux minimal (Debian 13, dont le nom de code est *trixie*) avec Python 3.12. On précise la version de Debian pour que l'image de base ne change pas d'elle-même le jour où Debian passe à une nouvelle version.
 2. Il **installe lui-même `bash` et `curl`** (`apt-get install bash curl ca-certificates`). On ne sait pas ce que contient une image de base (certaines n'ont même pas bash, `python:3.12-slim` n'a pas curl) : on garantit ce dont nos scripts ont besoin au lieu de le supposer.
 3. Il copie le binaire `uv` depuis son image officielle (`ghcr.io/astral-sh/uv`, version fixée).
-4. Il copie `pyproject.toml`, `uv.lock` et `.python-version`, puis lance `uv sync --frozen --no-dev`. `--frozen` installe exactement ce que dit `uv.lock`, sans rien recalculer. Cette étape est placée avant la copie du code pour que Docker la garde en cache : tant que les dépendances ne changent pas, une modification du code ne relance pas l'installation.
+4. Il copie `pyproject.toml`, `uv.lock` et `.python-version`, puis lance `uv sync --frozen --no-dev`. `--frozen` installe exactement ce que dit `uv.lock`, sans rien recalculer. `UV_NO_CACHE=1` empêche uv de laisser son cache de téléchargement dans l'image : elle passe ainsi d'environ 1,37 Go à 870 Mo, soit autant de moins à construire pour la personne qui déploie. Cette étape est placée avant la copie du code pour que Docker la garde en cache : tant que les dépendances ne changent pas, une modification du code ne relance pas l'installation.
 5. Il ajoute l'environnement `.venv` au `PATH`, puis copie `.streamlit/`, `scripts/` et `src/`.
 6. Au démarrage du conteneur, il lance `bash scripts/start.sh` (`CMD`), c'est-à-dire tout le pipeline.
 
@@ -290,7 +290,7 @@ Exemple de sortie : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) s
    - `adresse_courte` : expression régulière `\s*\b75\d{3}\b.*$`, qui retire le code postal et la ville (`"36 rue Claude Bernard 75005 PARIS"` → `"36 rue Claude Bernard"`) ;
    - `arr` : `"05e Arrondissement"` → `"5e"`.
 
-3. **`pannes.csv`** — les stations qui ont au moins une borne en maintenance, triées par nombre de bornes en maintenance décroissant puis par nombre total de bornes croissant. À nombre de pannes égal, une petite station passe donc devant, car elle est proportionnellement plus touchée.
+3. **`arrondissements.csv`** — une ligne par arrondissement, obtenue en regroupant les stations (`groupby("zone")`). Les 1er à 4e forment une seule zone, « Centre », car Paris les a regroupés en 2020 (« Paris Centre ») et les données Belib' ne les distinguent plus ; la fonction `zone_arrondissement` lit le numéro (`05e Arrondissement` → 5) ou repère « Centre » (→ 0). Pour chaque zone : nombre de bornes, de bornes libres et de bornes en panne, puis `part_libres` et `part_pannes` en pourcentage. Le script calcule ensuite un **score** : `score = part_libres − part_pannes`. Beaucoup de bornes libres et peu de pannes donnent un score élevé ; peu de bornes libres et beaucoup de pannes, un score bas. Les arrondissements sont triés par score, et la colonne `rang` donne leur place (1 = le meilleur). C'est le principal calcul d'analyse du pipeline.
 
 4. **`bornes.csv`** — une ligne par borne avec seulement `lat`, `lon`, `adresse_station` et `statut` : juste ce qu'il faut pour la carte.
 
@@ -327,7 +327,7 @@ Chaque étape écrit dans son propre fichier, en plus de l'affichage à l'écran
 | --- | --- |
 | `logs/data_getter.log` | Téléchargements : nombre de lignes, date du dernier changement d'état, erreurs réseau |
 | `logs/clean.log` | Lignes lues, doublons et points sans coordonnées écartés |
-| `logs/transform.log` | Répartition des statuts, nombre de stations et de stations en panne |
+| `logs/transform.log` | Répartition des statuts, nombre de stations et d'arrondissements |
 | `logs/app.log` | Démarrages de l'interface |
 
 Chaque ligne est horodatée (`[AAAA-MM-JJ HH:MM:SS] [étape] message`). Les fichiers grossissent à chaque lancement, ce qui donne un historique.
@@ -339,46 +339,52 @@ Chaque ligne est horodatée (`[AAAA-MM-JJ HH:MM:SS] [étape] message`). Les fich
 ### 3.1 L'en-tête : l'état du réseau en un coup d'œil
 
 - **Le badge** en haut indique l'heure des données :
-  - noir et jaune, « ⚡ Belib' en direct · 11:44 », si elles ont moins de 15 minutes ;
-  - rouge, « ⏳ Données Belib' de 11:44 · il y a 1 h 20 », si elles sont plus anciennes. Il suffit alors de relancer `bash launch.sh`.
+  - noir, avec un point vert, « Belib' en direct · 11:44 », si elles ont moins de 15 minutes ;
+  - rouge, « Données Belib' de 11:44 · il y a 1 h 20 », si elles sont plus anciennes. Il suffit alors de relancer `bash launch.sh`.
 - **La phrase d'accroche** donne la part de bornes libres : « En ce moment, 55 % des bornes de recharge de Paris sont libres. »
-- **La barre colorée** montre la répartition des statuts : 🟩 Disponible, 🟧 Occupée, 🟥 En maintenance, ⬜ Autre. La légende en dessous donne le nombre exact de bornes pour chaque statut.
+- **La barre colorée** montre la répartition des statuts : vert pour Disponible, orange pour Occupée, rouge pour En maintenance, gris pour Autre. La légende en dessous donne le nombre exact de bornes pour chaque statut.
 
 ### 3.2 « Où veux-tu te brancher ? » : trouver une borne libre
 
 Deux façons d'indiquer son point de départ :
 
 1. **Taper une adresse** dans la barre de recherche, par exemple *10 rue de Rivoli*. Des suggestions apparaissent dès 3 caractères, environ 300 ms après la dernière frappe. Cliquer sur la bonne adresse.
-2. **Cliquer sur « 📍 Me localiser »** : le navigateur demande l'autorisation de partager sa position. En cas de refus, un message invite à taper l'adresse.
+2. **Cliquer sur « Me localiser »** : le navigateur demande l'autorisation de partager sa position. En cas de refus, un message invite à taper l'adresse.
 
-L'app affiche alors **les 3 stations les plus proches qui ont au moins une borne libre**, sous forme de cartes :
+L'app affiche alors **les 3 stations les plus proches qui ont au moins une borne libre**, sous forme de cartes numérotées de 1 à 3, de la plus proche à la plus éloignée :
 
-- 🥇 🥈 🥉 : le classement par distance, avec l'arrondissement ;
-- l'adresse de la station ;
+- l'arrondissement et l'adresse de la station ;
 - une **jauge** : une case verte par borne libre et une case grise par borne prise (12 cases au maximum, un « + » s'il y en a plus) ;
 - « **3 libres sur 6** » ;
-- « 🚶 **450 m · ~5 min** » : distance à vol d'oiseau et temps de marche estimé à 5 km/h. Le vrai trajet est souvent un peu plus long.
+- « **450 m · ~5 min à pied** » : distance à vol d'oiseau et temps de marche estimé à 5 km/h. Le vrai trajet est souvent un peu plus long.
 
-Le bouton **« 🔍 Voir sur la carte »** sous chaque carte zoome la carte sur cette station.
+Le bouton **« Voir sur la carte »** sous chaque carte zoome la carte sur cette station.
+
+En dessous, un encadré fait le **bilan de l'arrondissement** de la personne : « Dans ton arrondissement : 34 bornes libres sur 80 (43 %, en dessous de la moyenne de Paris) et 2 en panne. » L'arrondissement est lu dans le code postal de l'adresse ; avec « Me localiser », c'est celui de la station la plus proche.
 
 Si aucune borne libre n'est à moins de 10 km (adresse hors de Paris), un message le signale.
 
 ### 3.3 La carte
 
 - **Par défaut**, elle montre tout Paris. Chaque point est une borne, colorée selon son statut (mêmes couleurs que la barre d'en-tête).
-- **Après une recherche**, elle zoome sur le quartier. 🔵 marque le point de départ et 🟡 les 3 stations conseillées.
+- **Après une recherche**, elle zoome sur le quartier. Un point bleu marque le point de départ et trois gros points jaunes les 3 stations conseillées.
 - **Survoler un point** affiche l'adresse de la station et le statut de la borne.
 - **L'interrupteur « Montrer seulement les bornes libres »** masque les bornes occupées, en maintenance ou dans un autre état.
 - On peut zoomer à la molette et se déplacer en cliquant-glissant.
 
-### 3.4 Le mur des bornes en panne
+### 3.4 Quel arrondissement pour se brancher ?
 
-En bas de page :
+Une carte de Paris montre les arrondissements avec leurs vraies formes ; les 1er à 4e forment une seule zone, « Centre », comme dans les données de la Ville. Chaque zone est colorée selon son score (part de bornes libres moins part de bornes en panne) :
 
-- une phrase résume la situation : « **29** stations sur 401 ont au moins une borne en maintenance en ce moment » ;
-- le **top 5** des stations les plus touchées, avec leur rang, leur adresse, leur arrondissement, une clé 🔧 par borne en maintenance et le ratio « 3/4 » (bornes en maintenance / bornes de la station).
+- **la couleur** va du rose (à éviter) au vert (idéal), en passant par le blanc autour de la moyenne de Paris ;
+- **chaque étiquette** a le même format, centré sur la forme : le nom, la part de bornes libres, puis le nombre de bornes en panne (en rouge, ou « 0 » en gris s'il n'y en a pas) ;
+- **le contour noir** désigne l'arrondissement où il est le plus facile de se brancher en ce moment ;
+- après une recherche, **le contour bleu** marque l'arrondissement de la personne ;
+- au-dessus de la carte, une phrase donne le meilleur arrondissement et les 3 à éviter.
 
-S'il n'y a aucune panne : « Aucune borne en panne. Champagne ! 🥂 »
+Les contours sont un petit fichier fixe, `src/carte_paris.json`, tracé une fois pour toutes et versionné avec le code. Il ne change jamais : rien de plus n'est téléchargé au lancement. Pour chaque zone, il contient le contour et la position de l'étiquette, au centre de la forme (pour le 12e, au centre de la partie urbaine, car le centre de la forme entière tombe dans le bois de Vincennes). La carte elle-même est dessinée en SVG par `app.py`, avec les chiffres de `arrondissements.csv`. Pour que la couleur reste lisible, l'échelle est calée sur le 90e centile des écarts à la moyenne : un arrondissement extrême (par exemple une seule borne, libre) ne rend pas tous les autres pâles.
+
+Au départ, l'appli affichait un « mur des bornes en panne » (le top 5 des stations les plus touchées), puis un podium. Nous les avons remplacés par cette carte : le mur servait surtout à un gestionnaire du réseau, et le podium ne montrait que 6 arrondissements sur 20. La carte répond d'un coup d'œil à la question du conducteur, « où trouver une borne libre, et où ne pas aller ? », pour tout Paris.
 
 ### 3.5 Sources
 
@@ -414,6 +420,7 @@ Watts-Up-Paris/
 │   ├── clean.py            # Nettoyage (pandas)
 │   ├── transform.py        # Transformation (pandas)
 │   ├── app.py              # Interface Streamlit
+│   ├── carte_paris.json    # Contours fixes des arrondissements (carte SVG)
 │   ├── geo.py              # Géocodage, distances, stations proches
 │   └── style.css           # Identité visuelle
 ├── data/                   # Créé au lancement (non versionné)
