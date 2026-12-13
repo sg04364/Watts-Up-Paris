@@ -12,6 +12,31 @@
      --trait: 3px solid var(--encre);
      --ombre: 5px 5px 0 var(--encre);
    }
+
+   /* ---------- Toujours en clair, même si l'ordinateur est en mode sombre ----------
+      Le thème clair est défini dans .streamlit/config.toml. Ces règles le garantissent aussi
+      si ce fichier manque ou si le navigateur a gardé un thème sombre en mémoire :
+      sans elles, le texte noir de l'appli se retrouve sur un fond noir. */
+   :root { color-scheme: light; }
+
+   .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+     background-color: var(--creme) !important;
+   }
+
+   .stApp, .stApp [data-testid="stMarkdownContainer"], .stApp [data-testid="stWidgetLabel"] p {
+     color: var(--encre) !important;
+   }
+
+   /* Interrupteur « Montrer seulement les bornes libres » : rail gris clair, vert quand il est activé */
+   [data-testid="stCheckbox"] label[data-baseweb="checkbox"] > div:first-child {
+     background-color: var(--gris-clair) !important;
+   }
+   [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:checked) > div:first-child {
+     background-color: var(--vert) !important;
+   }
+   [data-testid="stCheckbox"] label[data-baseweb="checkbox"] > div:first-child > div {
+     background-color: white !important;
+   }
    
    /* On masque la barre d'outils Streamlit (bouton Deploy, menu) */
    header[data-testid="stHeader"], #MainMenu, footer { display: none; }
