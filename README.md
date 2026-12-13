@@ -25,90 +25,72 @@ Les données viennent de l'API ouverte de la Ville de Paris ([Paris Data — Bel
 
 ### 1.1 Prérequis
 
+**Une seule chose à installer : Docker**, et il doit être **démarré**.
+
 | | macOS | Linux (Ubuntu) | Windows 10 / 11 |
 | --- | --- | --- | --- |
-| **Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Engine : `sudo apt install docker.io`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
-| **uv** | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
-| **bash + curl** | déjà installés | déjà installés | [Git for Windows](https://git-scm.com/download/win), qui fournit **Git Bash** et curl |
-| **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd) |
+| **Docker** (avec Compose) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Engine et le plugin Compose : `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
+| **Terminal à utiliser** | Terminal | Terminal | **Git Bash**, fourni par [Git for Windows](https://git-scm.com/download/win) |
 
-Il faut aussi une connexion internet au lancement, pour télécharger les données.
+Il n'y a besoin ni de Python, ni de uv, ni de bibliothèques : tout est installé **dans** l'image Docker du projet, y compris bash et curl. Il faut seulement une connexion internet au lancement, pour télécharger les données.
 
 > **Docker doit être démarré** avant chaque utilisation : ouvrir Docker Desktop et attendre qu'il indique *running*. Sur Linux, le service démarre tout seul.
 
-### 1.2 Lancement (mêmes commandes sur Mac, Linux et Windows)
-
-Ouvrir un terminal **dans le dossier du projet** (`Watts-Up-Paris`). Sur Windows, faire un clic droit dans le dossier puis *Open Git Bash here*.
-
-**Étape 1 : créer l'environnement Python avec uv** (une fois, puis après chaque changement de dépendances)
+### 1.2 Lancement : une seule commande
 
 ```bash
-uv sync
+git clone https://github.com/sg04364/Watts-Up-Paris.git
+cd Watts-Up-Paris && bash launch.sh
 ```
 
-uv lit `pyproject.toml` et `uv.lock`, télécharge Python 3.12 s'il n'est pas installé, puis crée un environnement virtuel `.venv/` avec exactement les versions de bibliothèques fixées dans `uv.lock`. Cet environnement sert à développer (éditeur de code, lancement sans Docker). Docker, lui, refait la même installation dans son image.
+`launch.sh` fait tout :
 
-**Étape 2 : installer le projet** (une fois, puis après chaque modification du code)
+1. il vérifie que Docker est installé et démarré (`install.sh`) ;
+2. il construit l'image `watts-up-paris` (quelques minutes la première fois, quelques secondes ensuite grâce au cache de Docker) ;
+3. il lance le conteneur avec Docker Compose. Le conteneur enchaîne les quatre étapes : récupération, nettoyage, transformation, interface ;
+4. dès que l'interface répond, il **ouvre le navigateur** sur http://localhost:8501 et affiche :
+
+```
+[launch] Watt's Up Paris est prête : http://localhost:8501 (Ctrl+C pour arrêter)
+```
+
+Si le navigateur ne s'ouvre pas tout seul, il suffit d'aller sur http://localhost:8501.
+
+- **Arrêter** : `Ctrl+C` dans le terminal.
+- **Rafraîchir les données** : arrêter, puis relancer `bash launch.sh`.
+- **Le port 8501 est déjà pris** : `PORT=8600 bash launch.sh`, puis ouvrir http://localhost:8600.
+- **Sans le script** : `docker compose up --build` fait la même chose, sans l'ouverture automatique du navigateur.
+
+### 1.3 Pour développer : sans Docker, avec uv
+
+Docker sert au déploiement. Pour développer, on lance les mêmes scripts directement sur sa machine avec [uv](https://docs.astral.sh/uv/), qui installe Python 3.12 et les bibliothèques.
+
+Installer uv (une fois) :
+
+- macOS / Linux : `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- Windows (PowerShell) : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+
+Puis, dans le dossier du projet :
 
 ```bash
-bash install.sh
+uv sync                          # crée l'environnement .venv (et télécharge Python 3.12 si besoin)
+uv run bash scripts/start.sh     # tout le pipeline, puis l'interface sur http://localhost:8501
+uv run bash scripts/clean.sh     # ou une seule étape
 ```
 
-Ce script vérifie que `curl` et `docker` sont présents et que Docker est démarré. Il crée ensuite les dossiers `data/` et `logs/`, puis construit l'image Docker `watts-up-paris`. La première fois, cela prend quelques minutes, le temps de télécharger l'image Python et les bibliothèques.
-
-**Étape 3 : lancer l'application**
-
-```bash
-bash launch.sh
-```
-
-Le script télécharge les données, les nettoie, les transforme, puis démarre l'interface. Quand le terminal affiche :
-
-```
-[app] Interface disponible sur http://localhost:8501 (Ctrl+C pour arrêter)
-```
-
-**Étape 4 : ouvrir l'application** en cliquant sur le lien **http://localhost:8501** (Cmd+clic sur Mac, Ctrl+clic sur Linux et Windows), ou en le copiant dans un navigateur.
-
-**Arrêter** : `Ctrl+C` dans le terminal.
-**Rafraîchir les données** : arrêter, puis relancer `bash launch.sh`.
-
-### 1.3 Variante sans Docker (uv seul)
-
-Si Docker ne peut pas être installé, on peut lancer chaque étape directement avec uv, après `uv sync`.
-
-macOS / Linux (Terminal) :
-
-```bash
-bash scripts/create_target.sh
-bash scripts/data_getter.sh data/raw/belib.csv
-uv run python src/clean.py data/raw/belib.csv data/clean/bornes.csv
-uv run python src/transform.py data/clean/bornes.csv data/transformed
-DATA_DIR=data/transformed uv run streamlit run src/app.py
-```
-
-Windows (PowerShell) :
-
-```powershell
-mkdir -Force data\raw, data\clean, data\transformed
-curl.exe -sSf -o data\raw\belib.csv "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/exports/csv"
-uv run python src\clean.py data\raw\belib.csv data\clean\bornes.csv
-uv run python src\transform.py data\clean\bornes.csv data\transformed
-$env:DATA_DIR = "data\transformed"; uv run streamlit run src\app.py
-```
-
-La variable `DATA_DIR` indique à l'interface où lire les données préparées. Dans Docker, elle vaut `/data/transformed` par défaut.
+`uv sync` lit `pyproject.toml`, `uv.lock` et `.python-version`, puis crée un environnement virtuel `.venv/` avec exactement les versions de bibliothèques fixées dans `uv.lock`. `uv run` lance la commande avec cet environnement.
 
 ### 1.4 Dépannage
 
 | Message | Cause | Solution |
 | --- | --- | --- |
-| `Docker n'est pas démarré` | Docker Desktop est fermé | L'ouvrir, attendre *running*, relancer |
+| `Docker n'est pas installé` / `Docker n'est pas démarré` | Docker absent ou fermé | L'installer ou l'ouvrir, attendre *running*, relancer |
+| `Docker Compose est introuvable` | Ancienne installation de Docker | Installer Docker Desktop (qui contient Compose), ou `docker-compose-v2` sur Ubuntu |
 | `permission denied ... docker.sock` (Linux) | L'utilisateur n'est pas dans le groupe `docker` | `sudo usermod -aG docker $USER`, puis se déconnecter et se reconnecter |
-| `port is already allocated` | Le port 8501 est déjà pris (ancienne app encore lancée) | `docker ps` pour voir le conteneur, `docker rm -f <nom>` pour l'arrêter, ou `Ctrl+C` dans l'autre terminal |
-| `"/.streamlit": not found` ou `"/uv.lock": not found` | Un fichier caché manque dans le dossier | Vérifier avec `ls -a` que `.streamlit/`, `uv.lock` et `.dockerignore` sont présents |
-| `aucune donnée disponible` | Pas d'internet ou API indisponible au premier lancement | Vérifier la connexion, relancer |
-| `$'\r': command not found` (Windows) | Scripts convertis en fins de ligne Windows | Récupérer le projet avec Git : le fichier `.gitattributes` garde les scripts en format Linux |
+| `port is already allocated` | Le port 8501 est déjà pris | `PORT=8600 bash launch.sh`, ou arrêter l'autre appli (`docker ps`, puis `docker rm -f <nom>`) |
+| `read-only file system` | Le disque de l'ordinateur est plein | Libérer de la place, redémarrer Docker Desktop, relancer |
+| `mise à jour impossible` | Pas d'internet ou API indisponible | L'appli démarre quand même avec les dernières données préparées, s'il y en a |
+| `$'\r': command not found` (Windows) | Scripts convertis en fins de ligne Windows | Récupérer le projet avec `git clone` (pas en zip) : le fichier `.gitattributes` garde les scripts au format Linux |
 
 ### 1.5 Gérer les dépendances avec uv
 
@@ -117,7 +99,7 @@ uv add nom-du-paquet   # ajoute une dépendance dans pyproject.toml et met à jo
 uv lock --upgrade      # met à jour toutes les versions permises
 ```
 
-Puis relancer `bash install.sh` pour reconstruire l'image Docker.
+Il faut ensuite commiter `pyproject.toml` **et** `uv.lock` : l'image Docker est construite à partir de ces deux fichiers. Au lancement suivant, `launch.sh` reconstruit l'image automatiquement.
 
 ---
 
@@ -166,7 +148,7 @@ Ce découpage a plusieurs avantages :
 
 | Élément | Technologie | Rôle |
 | --- | --- | --- |
-| Orchestration et téléchargement | **Bash** + **curl** | Enchaîner les étapes, télécharger les données, gérer les erreurs et les logs |
+| Orchestration et téléchargement | **Bash** + **curl** (installés dans l'image) | Enchaîner les étapes, télécharger les données, gérer les erreurs et les logs |
 | Nettoyage et transformation | **Python 3.12** + **pandas** | Manipuler des tableaux de données (lecture CSV, filtres, regroupements) |
 | Interface web | **Streamlit** | Construire une application web en Python, sans écrire de JavaScript |
 | Carte | **pydeck** (deck.gl) + fond de carte **Carto Positron** | Afficher des milliers de points sur une carte interactive |
@@ -174,7 +156,8 @@ Ce découpage a plusieurs avantages :
 | Composants additionnels | **streamlit-searchbox**, **streamlit-js-eval** | Barre de recherche avec suggestions, géolocalisation du navigateur |
 | Style | **CSS** (`src/style.css`) + thème `.streamlit/config.toml` | Identité visuelle (couleurs, polices, cartes) |
 | Environnement Python | **uv** (`pyproject.toml`, `uv.lock`) | Déclarer les dépendances et fixer leurs versions exactes |
-| Conteneurisation | **Docker** | Faire tourner le code Python de la même façon sur toutes les machines |
+| Conteneurisation | **Docker** + **Docker Compose** | Faire tourner tout le pipeline de la même façon sur toutes les machines |
+| Tests automatiques | **GitHub Actions** (Ubuntu) | Vérifier à chaque `git push` que l'appli se déploie et répond |
 
 Aucune clé d'API n'est nécessaire : les trois services externes (Paris Open Data, Géoplateforme IGN, Carto) sont gratuits et ouverts.
 
@@ -182,47 +165,68 @@ Aucune clé d'API n'est nécessaire : les trois services externes (Paris Open Da
 
 **uv** gère l'environnement Python :
 
-- `pyproject.toml` déclare le projet (`watts-up-paris`), la version minimale de Python (3.12) et les bibliothèques nécessaires, avec leurs versions.
-- `uv.lock` est généré par uv. Il fixe la version exacte de **toutes** les bibliothèques, y compris les dépendances des dépendances (42 paquets). Deux personnes qui lancent `uv sync` obtiennent donc exactement le même environnement.
+- `pyproject.toml` déclare le projet (`watts-up-paris`), la version de Python (3.12) et les bibliothèques nécessaires, avec leurs versions. Toutes les bibliothèques importées dans le code y sont déclarées explicitement, y compris `numpy` (utilisé par `geo.py`), qu'on aurait pu laisser arriver en dépendance de pandas.
+- `uv.lock` est généré par uv. Il fixe la version exacte de **toutes** les bibliothèques, y compris les dépendances des dépendances. Deux personnes qui lancent `uv sync` obtiennent donc exactement le même environnement, et l'image Docker aussi.
+- `.python-version` fixe Python 3.12 pour le développement.
 - `[tool.uv] package = false` indique que le projet est une application (des scripts dans `src/`) et non une bibliothèque à installer.
 
-**Docker** isole l'exécution. Le `Dockerfile` construit une image unique, `watts-up-paris`, utilisée par les étapes 2, 3 et 4 :
+**Docker** sert au déploiement. Le `Dockerfile` construit une image unique, `watts-up-paris`, dans laquelle tourne **tout** le pipeline :
 
 1. Il part de l'image officielle `python:3.12-slim` (Linux minimal avec Python 3.12).
-2. Il copie le binaire `uv` depuis son image officielle (`ghcr.io/astral-sh/uv`).
-3. Il copie `pyproject.toml` et `uv.lock`, puis lance `uv sync --frozen --no-dev`. `--frozen` installe exactement ce que dit `uv.lock`, sans rien recalculer. Cette étape est placée avant la copie du code pour que Docker la garde en cache : tant que les dépendances ne changent pas, une modification du code ne relance pas l'installation.
-4. Il ajoute l'environnement `.venv` au `PATH`, puis copie `.streamlit/` et `src/`.
+2. Il **installe lui-même `bash` et `curl`** (`apt-get install bash curl ca-certificates`). On ne sait pas ce que contient une image de base (certaines n'ont même pas bash, `python:3.12-slim` n'a pas curl) : on garantit ce dont nos scripts ont besoin au lieu de le supposer.
+3. Il copie le binaire `uv` depuis son image officielle (`ghcr.io/astral-sh/uv`, version fixée).
+4. Il copie `pyproject.toml`, `uv.lock` et `.python-version`, puis lance `uv sync --frozen --no-dev`. `--frozen` installe exactement ce que dit `uv.lock`, sans rien recalculer. Cette étape est placée avant la copie du code pour que Docker la garde en cache : tant que les dépendances ne changent pas, une modification du code ne relance pas l'installation.
+5. Il ajoute l'environnement `.venv` au `PATH`, puis copie `.streamlit/`, `scripts/` et `src/`.
+6. Au démarrage du conteneur, il lance `bash scripts/start.sh` (`CMD`), c'est-à-dire tout le pipeline.
 
-Les données ne sont **pas** copiées dans l'image (voir `.dockerignore`). Elles sont **montées** au moment de l'exécution (`docker run --mount type=bind ...`) : le conteneur lit et écrit directement dans le dossier `data/` de l'ordinateur. L'image reste ainsi légère et les données survivent à l'arrêt du conteneur.
+C'est une différence volontaire avec l'exemple VeLibre du cours, où le téléchargement (`curl`) tourne sur la machine et seul le Python est dans Docker : chez nous, **aucun script ne dépend du shell ni des outils de la machine qui déploie**.
 
-**Scripts partagés.** `scripts/commun.sh` est chargé par `clean.sh`, `transform.sh` et `app.sh` (`source`). Il définit :
+**Docker Compose.** `docker-compose.yml` décrit comment lancer l'image, dans un fichier lisible plutôt qu'une longue commande `docker run` :
 
-- le nom de l'image et le chemin racine du projet ;
-- la fonction `log`, qui écrit chaque message horodaté à l'écran **et** dans `logs/<étape>.log` (grâce à `tee -a`) ;
-- la fonction `lancer_python`, qui exécute un script Python dans un conteneur jetable (`--rm`) avec `data/` monté sur `/data` ;
-- une compatibilité Windows (Git Bash) : il convertit le chemin du projet au format Windows (`pwd -W`) et désactive la réécriture automatique des chemins par Git Bash (`MSYS_NO_PATHCONV=1`).
+- `ports: "8501:8501"` relie le port 8501 de l'ordinateur à celui du conteneur ;
+- `volumes` partage les dossiers `data/` et `logs/` avec l'ordinateur : les données ne sont **pas** copiées dans l'image (voir `.dockerignore`), elles sont écrites directement dans le dossier du projet, et on peut les ouvrir après coup ;
+- `user` fait tourner le conteneur avec l'utilisateur de l'ordinateur, pour que les fichiers créés lui appartiennent (sous Linux, sinon ils appartiendraient à `root`) ;
+- `init: true` transmet proprement le `Ctrl+C` à l'appli.
+
+Les chemins sont relatifs (`./data`) : Compose les traduit lui-même sur Mac, Linux et Windows.
+
+**Scripts partagés.** `scripts/commun.sh` est chargé par `clean.sh`, `transform.sh` et `app.sh` (`source`). Il définit le chemin racine du projet et la fonction `log`, qui écrit chaque message horodaté à l'écran **et** dans `logs/<étape>.log` (grâce à `tee -a`).
 
 Tous les scripts commencent par `set -euo pipefail` : ils s'arrêtent à la première erreur, refusent les variables non définies, et détectent l'échec d'une commande même au milieu d'un enchaînement `|`.
 
-### 2.4 Installation : `install.sh`
+### 2.4 Déploiement : `install.sh` et `launch.sh`
 
-Lancé une fois. Il fait trois choses :
+Ces deux scripts tournent sur la machine de la personne qui déploie. Ils ne contiennent que des commandes Docker.
 
-1. **Vérifier les prérequis** : `command -v curl docker`, puis `docker info` pour s'assurer que Docker est démarré. Sinon, il affiche un message clair et s'arrête.
-2. **Créer les dossiers de travail** en appelant `scripts/create_target.sh`, qui fait `mkdir -p` sur `data/raw`, `data/clean`, `data/transformed` et `logs`. `mkdir -p` peut être relancé sans risque.
-3. **Construire l'image Docker** : `docker build -t watts-up-paris .`
+**`install.sh`** (appelé par `launch.sh`) :
 
-### 2.5 Orchestration : `launch.sh`
+1. vérifie que Docker est installé (`command -v docker`), démarré (`docker info`) et que Compose est disponible (`docker compose version`). Sinon, il affiche un message clair et s'arrête ;
+2. construit l'image : `docker compose build`.
 
-C'est le chef d'orchestre. Il enchaîne les étapes 1 à 3 avec `&&` : chaque étape ne démarre que si la précédente a réussi.
+**`launch.sh`** :
+
+1. appelle `install.sh` ;
+2. crée `data/` et `logs/`, et transmet l'identité de l'utilisateur à Compose ;
+3. lance en arrière-plan une petite fonction qui attend que l'interface réponde (`curl` sur `/_stcore/health`, l'adresse de contrôle de Streamlit), puis ouvre le navigateur (`open` sur Mac, `xdg-open` sur Linux, `start` sur Windows) ;
+4. lance `docker compose up`. À l'arrêt (`Ctrl+C`), `docker compose down` fait le ménage.
+
+**Tests automatiques sur Ubuntu.** À chaque `git push` sur `main` ou `develop`, GitHub Actions (`.github/workflows/deploiement-ubuntu.yml`) prend une machine Ubuntu neuve et teste les deux façons de lancer l'appli : comme la personne qui déploie (`bash launch.sh`, avec Docker), et comme un développeur (`uv run`, sans Docker). Le test vérifie que l'interface répond et que chaque étape a bien produit ses fichiers. Le résultat est visible dans l'onglet *Actions* du dépôt.
+
+### 2.5 Orchestration du pipeline : `scripts/start.sh`
+
+C'est le chef d'orchestre. Il tourne **dans le conteneur** en déploiement, et sur la machine en développement (`uv run bash scripts/start.sh`). Il crée les dossiers de travail (`create_target.sh`), puis enchaîne les étapes 1 à 3 avec `&&` : chaque étape ne démarre que si la précédente a réussi.
 
 - **Si tout réussit** : « Données à jour. », puis lancement de l'interface (étape 4).
 - **Si une étape échoue** (réseau coupé, API indisponible) **mais que des données préparées existent déjà** (`data/transformed/repartition.csv`) : un avertissement s'affiche et l'interface démarre quand même avec les dernières données. C'est le **mode dégradé**.
 - **Si rien n'existe** : message d'erreur et arrêt.
 
-Les données sont donc rafraîchies **à chaque lancement**, et non en continu. Un choix délibéré : une boucle de mise à jour en arrière-plan compliquait le code et le déploiement, alors que l'usage réel (ouvrir l'app pour trouver une borne) n'en a pas besoin. L'interface indique toujours l'heure des données affichées (voir §3.1).
+L'interface est lancée avec `exec` : elle remplace le script et reçoit directement le `Ctrl+C`.
 
-### 2.6 Étape 1 — Récupération : `scripts/data_getter.sh` (Bash)
+Les données sont donc rafraîchies **à chaque lancement**, et non en continu. C'est un choix délibéré. Nous avions d'abord mis en place une mise à jour automatique toutes les 5 minutes pendant que l'appli tournait, mais elle demandait une boucle en arrière-plan, un arrêt propre de cette boucle et une écriture des fichiers en deux temps, alors que l'usage réel (ouvrir l'app pour trouver une borne) n'en a pas besoin. L'interface indique toujours l'heure des données affichées (voir §3.1).
+
+### 2.6 Étape 1 — Extraction : `scripts/data_getter.sh` (Bash)
+
+C'est le module écrit entièrement en bash : l'extraction des données se fait avec `curl`.
 
 **Entrée** : l'API Paris Open Data. **Sortie** : `data/raw/belib.csv`.
 
@@ -247,7 +251,7 @@ Le CSV brut, séparé par des `;`, contient une ligne par point de recharge (PDC
 
 Nettoyer, c'est rendre les données utilisables **sans rien calculer de nouveau** : une ligne par point de recharge, des colonnes au bon format, et les lignes inutilisables écartées.
 
-`clean.sh` vérifie que le fichier brut existe, puis lance `python src/clean.py /data/raw/belib.csv /data/clean/bornes.csv` dans Docker. Les chemins `/data/...` sont ceux vus depuis l'intérieur du conteneur.
+`clean.sh` vérifie que le fichier brut existe, puis lance `python src/clean.py data/raw/belib.csv data/clean/bornes.csv`.
 
 Le script Python :
 
@@ -296,10 +300,9 @@ Exemple de sortie : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) s
 
 **Entrée** : `data/transformed/`. **Sortie** : une page web sur http://localhost:8501.
 
-`app.sh` vérifie que les données transformées existent, supprime un éventuel ancien conteneur `watts-up-paris-app` (`docker rm -f`), puis lance `streamlit run src/app.py` dans Docker avec :
+`app.sh` vérifie que les données transformées existent, puis lance `streamlit run src/app.py` avec :
 
-- `-p 8501:8501` : relie le port 8501 de l'ordinateur à celui du conteneur ;
-- `data/transformed` monté **en lecture seule** (`readonly`) : l'interface ne peut pas modifier les données ;
+- `--server.port=8501` : le port de l'interface ;
 - `--server.address=0.0.0.0` : le serveur accepte les connexions venant de l'extérieur du conteneur, indispensable pour que le navigateur de l'ordinateur puisse l'atteindre ;
 - `--server.headless=true` et `--browser.gatherUsageStats=false` : pas d'ouverture de navigateur dans le conteneur, pas de statistiques envoyées.
 
@@ -314,7 +317,7 @@ Exemple de sortie : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) s
 
 **Robustesse.** Si l'API d'adresses ne répond pas, `suggerer_adresses` attrape l'exception `requests.RequestException` et renvoie une liste vide : pas de suggestions, mais pas de plantage. Les adresses affichées passent par `html.escape` avant d'être injectées dans le HTML de la page.
 
-**Style.** `src/style.css` est injecté dans la page (fond crème, contours noirs épais, ombres décalées, accent jaune, polices *Bricolage Grotesque* et *DM Sans*). `.streamlit/config.toml` définit le thème Streamlit (couleurs principales). Il limite aussi le serveur à `localhost` quand on lance l'app sans Docker ; dans Docker, `app.sh` remplace ce réglage par `0.0.0.0`.
+**Style.** `src/style.css` est injecté dans la page (fond crème, contours noirs épais, ombres décalées, accent jaune, polices *Bricolage Grotesque* et *DM Sans*). `.streamlit/config.toml` définit le thème Streamlit (couleurs principales).
 
 ### 2.10 Logs
 
@@ -387,29 +390,33 @@ Le pied de page renvoie vers les sources des données : Paris Data (Belib' temps
 
 ```
 Watts-Up-Paris/
-├── install.sh              # Installation : prérequis, dossiers, image Docker
-├── launch.sh               # Lancement : étapes 1 → 2 → 3 → 4
-├── Dockerfile              # Image Docker (Python 3.12 + uv + dépendances)
+├── launch.sh               # Lancement en une commande (déploiement)
+├── install.sh              # Vérifie Docker et construit l'image (appelé par launch.sh)
+├── Dockerfile              # Contenu de l'image : Python 3.12, bash, curl, uv, dépendances, code
+├── docker-compose.yml      # Comment lancer l'image : port, dossiers partagés, utilisateur
 ├── pyproject.toml          # Projet et dépendances (uv)
 ├── uv.lock                 # Versions exactes des dépendances (généré par uv)
-├── .streamlit/config.toml  # Thème Streamlit et adresse du serveur
+├── .python-version         # Python 3.12 pour le développement
+├── .streamlit/config.toml  # Thème Streamlit
 ├── .dockerignore           # Fichiers exclus de l'image (data, logs, .venv, .git)
 ├── .gitignore              # Fichiers exclus de Git (données générées, .venv, logs)
 ├── .gitattributes          # Garde les scripts .sh en fins de ligne Linux (LF)
+├── .github/workflows/      # Tests automatiques sur Ubuntu (GitHub Actions)
 ├── scripts/
-│   ├── commun.sh           # Réglages et fonctions partagés (log, lancer_python)
+│   ├── start.sh            # Enchaîne les étapes 1 → 2 → 3 → 4 (lancé dans le conteneur)
+│   ├── commun.sh           # Fonctions partagées (log)
 │   ├── create_target.sh    # Crée data/ et logs/
-│   ├── data_getter.sh      # Étape 1 : téléchargement (bash + curl)
-│   ├── clean.sh            # Étape 2 : lance src/clean.py dans Docker
-│   ├── transform.sh        # Étape 3 : lance src/transform.py dans Docker
-│   └── app.sh              # Étape 4 : lance l'interface dans Docker
+│   ├── data_getter.sh      # Étape 1 : extraction (bash + curl)
+│   ├── clean.sh            # Étape 2 : lance src/clean.py
+│   ├── transform.sh        # Étape 3 : lance src/transform.py
+│   └── app.sh              # Étape 4 : lance l'interface
 ├── src/
 │   ├── clean.py            # Nettoyage (pandas)
 │   ├── transform.py        # Transformation (pandas)
 │   ├── app.py              # Interface Streamlit
 │   ├── geo.py              # Géocodage, distances, stations proches
 │   └── style.css           # Identité visuelle
-├── data/                   # Créé par install.sh (non versionné)
+├── data/                   # Créé au lancement (non versionné)
 │   ├── raw/                # Données brutes de l'API
 │   ├── clean/              # Données nettoyées
 │   └── transformed/        # Données prêtes à afficher

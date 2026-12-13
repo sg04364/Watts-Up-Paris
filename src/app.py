@@ -1,6 +1,6 @@
-"""app.py — Étape 3 du pipeline : l'interface Streamlit « Watt's Up Paris ».
+"""app.py — Étape 4 du pipeline : l'interface Streamlit « Watt's Up Paris ».
 
-Lancée dans Docker par scripts/app.sh. Ne fait aucun calcul sur les données : elle affiche
+Lancée par scripts/app.sh. Ne fait aucun calcul sur les données : elle affiche
 les fichiers déjà préparés par transform.py dans data/transformed/ :
   - repartition.csv → en-tête (part de bornes libres, barre des statuts)
   - stations.csv    → les 3 stations les plus proches d'une adresse
@@ -25,7 +25,7 @@ from streamlit_searchbox import st_searchbox
 
 from geo import minutes_a_pied, stations_proches, suggestions_adresses
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", "/data/transformed"))
+DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parent.parent / "data" / "transformed"))
 FICHIERS = ["repartition", "stations", "bornes", "pannes"]
 STYLE_CSS = Path(__file__).parent / "style.css"
 
@@ -86,7 +86,7 @@ bloc(f"<style>{STYLE_CSS.read_text(encoding='utf-8')}</style>")
 
 chemins = {nom: DATA_DIR / f"{nom}.csv" for nom in FICHIERS}
 if not all(chemin.exists() for chemin in chemins.values()):
-    st.error("Données introuvables. Lancez d'abord le pipeline : `bash launch.sh`")
+    st.error("Données introuvables. Lancez d'abord le pipeline : `bash launch.sh` (ou `uv run bash scripts/start.sh` en développement)")
     st.stop()
 
 donnees = {nom: charger(chemin, chemin.stat().st_mtime) for nom, chemin in chemins.items()}

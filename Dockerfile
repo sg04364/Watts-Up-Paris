@@ -1,24 +1,42 @@
-# Image unique du projet : elle contient Python et les bibliothèques,
-# utilisée à la fois par le traitement (clean.sh, transform.sh) et par l'interface (app.sh).
-FROM python:3.12-slim
+# Image de DÉPLOIEMENT de Watt's Up Paris (en développement, on n'utilise pas Docker : voir le README).
+# Tout le pipeline tourne dans cette image : les scripts bash, curl, Python et l'interface.
+# On ne compte pas sur ce que contient l'image de base : on installe nous-mêmes bash et curl.
+# Base officielle et légère, avec la version de Debian fixée (trixie = Debian 13) pour qu'elle ne change pas sans prévenir
+FROM python:3.12-slim-trixie
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash curl ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 # uv, copié depuis son image officielle (version fixée pour des installations reproductibles)
 COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /uvx /bin/
 
 WORKDIR /code
 
-# Utiliser le Python de l'image (ne pas en télécharger un autre) et copier les paquets plutôt que les lier
+# Utiliser le Python de l'image (ne pas en télécharger un autre) et copier les paquets plutôt que les lier.
+# UV_NO_CACHE=1 : uv ne garde pas son cache de téléchargement dans l'image (environ 370 Mo inutiles).
+# HOME=/tmp : l'appli peut tourner avec n'importe quel utilisateur (voir docker-compose.yml).
+# TZ=Europe/Paris : les logs affichent l'heure de Paris.
 ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy \
-    UV_COMPILE_BYTECODE=1
+    UV_COMPILE_BYTECODE=1 \
+    UV_NO_CACHE=1 \
+    HOME=/tmp \
+    TZ=Europe/Paris
+
 
 # Dépendances d'abord : cette étape reste en cache tant que pyproject.toml et uv.lock ne changent pas.
 # --frozen : on installe exactement les versions de uv.lock, sans rien recalculer.
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev
 
 # Les commandes « python » et « streamlit » des scripts utilisent l'environnement créé par uv
 ENV PATH="/code/.venv/bin:$PATH"
 
 COPY .streamlit/ ./.streamlit/
+COPY scripts/ ./scripts/
 COPY src/ ./src/
+
+# Au démarrage du conteneur : tout le pipeline (récupération → nettoyage → transformation → interface)
+EXPOSE 8501
+CMD ["bash", "scripts/start.sh"]
