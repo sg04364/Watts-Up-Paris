@@ -17,7 +17,8 @@
    header[data-testid="stHeader"], #MainMenu, footer { display: none; }
    
    /* On masque les icônes « lien » que Streamlit ajoute à côté des titres */
-   [data-testid="stHeaderActionElements"] { display: none; }
+   /* !important : sinon la règle « .pl-titre span » (plus précise) le réaffiche en carré jaune à côté du titre */
+   [data-testid="stHeaderActionElements"] { display: none !important; }
    
    .block-container, [data-testid="stMainBlockContainer"] {
      max-width: 1080px;
