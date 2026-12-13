@@ -1,4 +1,4 @@
-"""app.py — Étape 3 du pipeline : l'interface Streamlit « Prise Libre ».
+"""app.py — Étape 3 du pipeline : l'interface Streamlit « Watt's Up Paris ».
 
 Lancée dans Docker par scripts/app.sh. Ne fait aucun calcul sur les données : elle affiche
 les fichiers déjà préparés par transform.py dans data/transformed/ :
@@ -81,7 +81,7 @@ def bloc(contenu_html: str) -> None:
 
 # ---------- Page ----------
 
-st.set_page_config(page_title="Prise Libre", page_icon="🔌", layout="wide")
+st.set_page_config(page_title="Watt's Up Paris", page_icon="🔌", layout="wide")
 bloc(f"<style>{STYLE_CSS.read_text(encoding='utf-8')}</style>")
 
 chemins = {nom: DATA_DIR / f"{nom}.csv" for nom in FICHIERS}
@@ -115,7 +115,7 @@ legende = "".join(
 bloc(f"""
 <div class="pl-hero">
   {badge}
-  <h1 class="pl-titre">Prise<span>Libre</span> 🔌</h1>
+  <h1 class="pl-titre">Watt's<span>Up Paris</span> 🔌</h1>
   <p class="pl-accroche">En ce moment, <mark>{part_libre}&nbsp;%</mark> des bornes de recharge de Paris sont libres.</p>
   <div class="pl-barre">{segments}</div>
   <div class="pl-legende">{legende}</div>

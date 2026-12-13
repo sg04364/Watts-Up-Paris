@@ -3,7 +3,7 @@
 # Ne se lance pas seul : chaque script le charge avec  source "$(dirname "$0")/commun.sh"
 # après avoir défini NOM_ETAPE (qui sert à nommer son fichier de log).
 
-IMAGE_NAME="prise-libre"
+IMAGE_NAME="watts-up-paris"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_FILE="$ROOT_DIR/logs/$NOM_ETAPE.log"
 mkdir -p "$ROOT_DIR/logs"

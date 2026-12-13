@@ -7,7 +7,7 @@ set -euo pipefail
 
 NOM_ETAPE="app"
 source "$(dirname "$0")/commun.sh"
-CONTAINER_NAME="prise-libre-app"
+CONTAINER_NAME="watts-up-paris-app"
 PORT=8501
 
 if [ ! -f "$ROOT_DIR/data/transformed/repartition.csv" ]; then

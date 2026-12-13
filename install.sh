@@ -5,7 +5,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-IMAGE_NAME="prise-libre"
+IMAGE_NAME="watts-up-paris"
 
 echo "[install] 1/3 Vérification des prérequis ..."
 for outil in curl docker; do

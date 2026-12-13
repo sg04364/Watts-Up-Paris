@@ -1,0 +1,20 @@
+[project]
+name = "watts-up-paris"
+version = "0.1.0"
+description = "Watt's Up Paris : disponibilité en temps réel des bornes de recharge Belib' à Paris"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26",
+    "pandas==2.2.3",
+    "pydeck==0.9.1",
+    "requests==2.32.3",
+    "streamlit==1.40.0",
+    "streamlit-js-eval==1.0.0",
+    "streamlit-searchbox==0.1.24",
+]
+
+# Le projet est une appli (des scripts dans src/), pas une bibliothèque à installer :
+# uv gère seulement l'environnement et les dépendances.
+[tool.uv]
+package = false
