@@ -29,59 +29,146 @@ Les données viennent de l'API [Belib' : disponibilité en temps réel](https://
 
 ## 2. Lancer l'application
 
-### 2.1 Ce qu'il faut installer
+Il y a deux façons de lancer l'application :
 
-**Docker**, avec Docker Compose, et **Git** pour récupérer le projet. Rien d'autre : Python, les bibliothèques, bash et curl sont installés dans l'image Docker du projet.
+- **avec Docker** (recommandé, c'est le déploiement prévu) : l'application tourne dans un conteneur, avec exactement le même environnement sur toutes les machines ;
+- **sans Docker**, avec [uv](https://docs.astral.sh/uv/) : utile si Docker ne peut pas être installé, et c'est ainsi que nous développons.
+
+Dans les deux cas, il faut une connexion internet au lancement, pour télécharger les données.
+
+### 2.1 Ce qu'il faut installer
 
 | | macOS | Linux (Ubuntu) | Windows 10 / 11 |
 | --- | --- | --- | --- |
-| **Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
-| **Terminal** | Terminal | Terminal | **Git Bash** (installé avec [Git for Windows](https://git-scm.com/download/win)) |
+| **Git** | déjà installé (sinon `xcode-select --install`) | `sudo apt install git` | [Git for Windows](https://git-scm.com/download/win), qui fournit aussi **Git Bash**, bash et curl |
+| **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd), sauf variante PowerShell du §2.4 |
+| **Docker** (lancement avec Docker) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
+| **uv** | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | dans PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
 
-Docker doit être **démarré** avant le lancement : ouvrir Docker Desktop et attendre qu'il indique *running*. Sur Linux, le service démarre tout seul. Il faut aussi une connexion internet, pour télécharger les données.
+Avec Docker, Python, les bibliothèques, bash et curl utilisés par l'application sont installés **dans l'image**. uv sert à créer l'environnement Python local (`uv sync`) et au lancement sans Docker ; il télécharge lui-même Python 3.12 s'il n'est pas installé.
 
-### 2.2 Les commandes
+> **Docker doit être démarré** avant le lancement : ouvrir Docker Desktop et attendre qu'il indique *running*. Sur Linux, le service démarre tout seul.
+
+> Après l'installation de uv, **fermer et rouvrir le terminal** pour que la commande `uv` soit reconnue.
+
+### 2.2 Récupérer le projet
+
+Dans un terminal (sur Windows : Git Bash) :
 
 ```bash
 git clone https://github.com/sg04364/Watts-Up-Paris.git
-cd Watts-Up-Paris && bash launch.sh
+cd Watts-Up-Paris
 ```
 
-La première fois, la construction de l'image prend 1 à 3 minutes. Quand l'application est prête, le terminal affiche :
+Toutes les commandes qui suivent se lancent **depuis ce dossier**. Sur Windows, on peut aussi faire un clic droit dans le dossier `Watts-Up-Paris`, puis *Open Git Bash here*.
+
+> Récupérer le projet avec `git clone` plutôt qu'en zip : Git garde les scripts au format Linux (voir `.gitattributes`) et conserve les fichiers cachés (`.streamlit/`, `.python-version`).
+
+### 2.3 Avec Docker (recommandé)
+
+Mêmes commandes sur **macOS, Linux et Windows (Git Bash)**, depuis le dossier `Watts-Up-Paris` :
+
+**Étape 1 : créer l'environnement Python avec uv** (une fois, puis après chaque changement de dépendances)
+
+```bash
+uv sync
+```
+
+uv lit `pyproject.toml` et `uv.lock`, télécharge Python 3.12 s'il n'est pas installé, puis crée l'environnement `.venv/` avec exactement les versions fixées dans `uv.lock`. Cet environnement sert à développer et au lancement sans Docker (§2.4) ; l'image Docker refait la même installation de son côté.
+
+**Étape 2 : installer le projet** (une fois, puis après chaque modification du code)
+
+```bash
+bash install.sh
+```
+
+Ce script vérifie que Docker est installé, démarré, et que Docker Compose est disponible, puis construit l'image `watts-up-paris`. La première fois, cela prend 1 à 3 minutes ; ensuite, quelques secondes.
+
+**Étape 3 : lancer l'application**
+
+```bash
+bash launch.sh
+```
+
+> `launch.sh` rappelle lui-même `install.sh` à chaque lancement : si l'étape 2 a été oubliée, ou si le code a changé depuis, l'image est (re)construite automatiquement.
+
+En partant de zéro, tout tient en une ligne :
+
+```bash
+git clone https://github.com/sg04364/Watts-Up-Paris.git && cd Watts-Up-Paris && uv sync && bash install.sh && bash launch.sh
+```
+
+`launch.sh` démarre le conteneur, qui enchaîne tout le pipeline : récupération, nettoyage, transformation, interface. Quand l'application est prête, le terminal affiche :
 
 ```
 [launch] Watt's Up Paris est prête : http://localhost:8501 (Ctrl+C pour arrêter)
 ```
 
-et le navigateur s'ouvre tout seul. Sinon, aller sur http://localhost:8501.
+et le navigateur s'ouvre tout seul (`open` sur macOS, `xdg-open` sur Linux, `start` sur Windows). Sinon, cliquer sur le lien (Cmd+clic sur Mac, Ctrl+clic ailleurs) ou ouvrir http://localhost:8501.
 
-- **Arrêter** : `Ctrl+C` dans le terminal.
+- **Arrêter** : `Ctrl+C` dans le terminal (le conteneur est supprimé automatiquement).
 - **Avoir des données plus récentes** : arrêter, puis relancer `bash launch.sh`.
 - **Le port 8501 est déjà pris** : `PORT=8600 bash launch.sh`, puis ouvrir http://localhost:8600.
 
-### 2.3 En cas de problème
+Les données et les journaux de chaque étape restent visibles sur l'ordinateur, dans `data/` et `logs/`.
 
-| Message | Solution |
-| --- | --- |
-| `Docker n'est pas installé` ou `Docker n'est pas démarré` | Installer ou ouvrir Docker Desktop, attendre *running*, relancer. |
-| `Docker Compose est introuvable` | Installer Docker Desktop, ou `docker-compose-v2` sur Ubuntu. |
-| `permission denied ... docker.sock` (Linux) | `sudo usermod -aG docker $USER`, puis se déconnecter et se reconnecter. |
-| `port is already allocated` | `PORT=8600 bash launch.sh`. |
-| `read-only file system` | Le disque est plein : libérer de la place, redémarrer Docker Desktop, relancer. |
-| `mise à jour impossible` | Pas d'internet ou API indisponible : l'application démarre avec les dernières données préparées, s'il y en a. |
-| `$'\r': command not found` (Windows) | Récupérer le projet avec `git clone` et non en zip : `.gitattributes` garde les scripts au format Linux. |
+### 2.4 Sans Docker, avec uv
 
-### 2.4 Sans Docker, pour développer
+On lance les mêmes scripts directement sur la machine. uv crée un environnement `.venv/` avec exactement les versions de `uv.lock`.
 
-Docker sert à déployer. Pour développer, on lance les mêmes scripts directement sur sa machine avec [uv](https://docs.astral.sh/uv/), qui installe Python 3.12 et les bibliothèques :
+**macOS, Linux et Windows (Git Bash)** :
 
 ```bash
-uv sync                          # crée l'environnement .venv avec les versions de uv.lock
+uv sync                          # une fois, puis après chaque changement de dépendances
 uv run bash scripts/start.sh     # tout le pipeline, puis l'interface sur http://localhost:8501
-uv run bash scripts/clean.sh     # ou une seule étape
 ```
 
-Pour ajouter une bibliothèque : `uv add nom-du-paquet`, puis commiter `pyproject.toml` et `uv.lock`.
+`uv run` place l'environnement `.venv/` en tête du `PATH` : les commandes `python` et `streamlit` des scripts utilisent donc les bonnes versions. Le navigateur ne s'ouvre pas tout seul : ouvrir http://localhost:8501 quand le terminal affiche `Démarrage de l'interface`. Arrêter avec `Ctrl+C`.
+
+On peut aussi lancer une seule étape, par exemple pour la tester :
+
+```bash
+uv run bash scripts/data_getter.sh data/raw/belib.csv   # étape 1 : extraction
+uv run bash scripts/clean.sh                            # étape 2 : nettoyage
+uv run bash scripts/transform.sh                        # étape 3 : transformation
+uv run bash scripts/app.sh                              # étape 4 : interface
+```
+
+**Windows sans Git Bash (PowerShell)** : les scripts bash ne tournent pas dans PowerShell, on lance donc chaque étape à la main, depuis le dossier du projet :
+
+```powershell
+uv sync
+mkdir -Force data\raw, data\clean, data\transformed, logs
+curl.exe -sSf -o data\raw\belib.csv "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/exports/csv"
+uv run python src\clean.py data\raw\belib.csv data\clean\bornes.csv
+uv run python src\transform.py data\clean\bornes.csv data\transformed
+uv run streamlit run src\app.py
+```
+
+Il faut bien écrire `curl.exe` (et non `curl`, qui dans PowerShell désigne une autre commande). Cette variante saute les contrôles et les journaux des scripts bash : elle sert de solution de secours.
+
+### 2.5 En cas de problème
+
+| Message | Cause | Solution |
+| --- | --- | --- |
+| `Docker n'est pas installé` ou `Docker n'est pas démarré` | Docker absent, ou Docker Desktop fermé | Installer ou ouvrir Docker Desktop, attendre *running*, relancer. Sinon, utiliser le lancement sans Docker (§2.4). |
+| `Docker Compose est introuvable` | Compose manque (Linux) | Installer Docker Desktop, ou `sudo apt install docker-compose-v2` sur Ubuntu. |
+| `permission denied ... docker.sock` (Linux) | L'utilisateur n'est pas dans le groupe `docker` | `sudo usermod -aG docker $USER`, puis se déconnecter et se reconnecter. |
+| `port is already allocated` / `address already in use` | Le port 8501 est déjà pris, souvent par une ancienne instance | `PORT=8600 bash launch.sh`, ou arrêter l'ancienne : `Ctrl+C` dans l'autre terminal, ou `docker rm -f watts-up-paris`. |
+| `"/uv.lock": not found` ou `"/.streamlit": not found` | Un fichier manque dans le dossier (projet copié sans ses fichiers cachés) | Vérifier avec `ls -a` que `uv.lock`, `.python-version` et `.streamlit/` sont présents ; sinon refaire un `git clone`. |
+| `read-only file system` | Le disque est plein | Libérer de la place, redémarrer Docker Desktop, relancer. |
+| `mise à jour impossible` | Pas d'internet ou API indisponible | L'application démarre avec les dernières données préparées, s'il y en a. Sinon, vérifier la connexion et relancer. |
+| `uv: command not found` | Le terminal a été ouvert avant l'installation de uv | Fermer et rouvrir le terminal. |
+| `$'\r': command not found` (Windows) | Scripts convertis en fins de ligne Windows (projet récupéré en zip) | Récupérer le projet avec `git clone` : `.gitattributes` garde les scripts au format Linux. |
+
+### 2.6 Gérer les dépendances avec uv
+
+```bash
+uv add nom-du-paquet   # ajoute une bibliothèque dans pyproject.toml et met à jour uv.lock
+uv lock --upgrade      # met à jour toutes les versions permises
+```
+
+Puis commiter `pyproject.toml` **et** `uv.lock`. Avec Docker, le prochain `bash launch.sh` reconstruit l'image automatiquement.
 
 ---
 
