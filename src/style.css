@@ -50,7 +50,7 @@
      padding-top: 2.5rem;
    }
    
-   .stApp p, .stApp label, .stApp input, .pl-hero, .pl-carte, .pl-mur, .pl-pied {
+   .stApp p, .stApp label, .stApp input, .pl-hero, .pl-carte, .pl-arr-bloc, .pl-pied {
      font-family: 'DM Sans', sans-serif;
    }
    
@@ -58,7 +58,9 @@
    .pl-hero { margin-bottom: 1.5rem; }
    
    .pl-badge {
-     display: inline-block;
+     display: inline-flex;
+     align-items: center;
+     gap: 0.5rem;
      background: var(--encre);
      color: var(--jaune);
      font-weight: 700;
@@ -67,7 +69,23 @@
      border-radius: 999px;
    }
    
+   /* Point vert « en direct » dans le badge */
+   .pl-point {
+     width: 0.55rem;
+     height: 0.55rem;
+     border-radius: 50%;
+     background: #4ADE80;
+     box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.25);
+   }
    .pl-badge-vieux { background: #EF4444; color: white; }
+
+   /* Logo (prise dessinée) à la fin du titre */
+   .pl-logo {
+     width: 0.85em;
+     height: 0.85em;
+     vertical-align: -0.08em;
+     margin-left: 0.15em;
+   }
    
    .pl-titre {
      font-family: 'Bricolage Grotesque', sans-serif !important;
@@ -176,7 +194,12 @@
    .pl-carte { margin-bottom: 0.8rem; }
    
    .pl-carte-haut { display: flex; justify-content: space-between; align-items: center; }
-   .pl-medaille { font-size: 1.8rem; }
+   .pl-rang-carte {
+     font-family: 'Bricolage Grotesque', sans-serif;
+     font-weight: 800;
+     font-size: 2rem;
+     line-height: 1;
+   }
    .pl-arr {
      display: inline-block;
      border: 2px solid var(--encre);
@@ -223,36 +246,47 @@
      overflow: hidden;
    }
    
-   /* ---------- Mur des bornes en panne ---------- */
-   .pl-mur { display: flex; flex-direction: column; gap: 0.7rem; margin-top: 0.5rem; }
-   .pl-panne {
-     display: grid;
-     grid-template-columns: 2.6rem 1fr auto auto;
-     align-items: center;
-     gap: 0.8rem;
+   /* ---------- Carte des arrondissements (SVG dessiné par app.py) ---------- */
+   .pl-arr-bloc { margin-top: 0.6rem; }
+   /* La carte est centrée dans la page, comme la carte des bornes au-dessus */
+   .pl-arr-carte { width: 100%; max-width: 820px; height: auto; display: block; margin: 0 auto; }
+   .pl-arr-forme { stroke: var(--creme); stroke-width: 2; stroke-linejoin: round; }
+   .pl-arr-trait-meilleur, .pl-arr-trait-moi { fill: none; stroke-linejoin: round; }
+   .pl-arr-trait-meilleur { stroke: var(--encre); stroke-width: 3; }
+   .pl-arr-trait-moi { stroke: #2563EB; stroke-width: 3.5; }
+   .pl-arr-etiquette { text-anchor: middle; }
+   .pl-arr-nom { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 15px; fill: var(--encre); }
+   .pl-arr-pct { font-family: 'DM Sans', sans-serif; font-weight: 600; font-size: 13.5px; fill: #3a3a3d; }
+   .pl-arr-pannes { font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: 12px; fill: #EF4444; }
+   .pl-arr-pannes.pl-arr-zero { fill: #A8A29E; }
+   .pl-arr-legende { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 1.4rem; font-size: 0.9rem; margin-top: 0.5rem; }
+   .pl-arr-degrade {
+     width: 200px;
+     height: 12px;
+     border-radius: 999px;
+     border: 1.5px solid #BDB4A6;
+     background: linear-gradient(90deg, rgb(246, 196, 196), #fff, rgb(134, 206, 156));
+   }
+   .pl-arr-degrade-mots { display: flex; justify-content: space-between; width: 200px; font-size: 0.8rem; margin-top: 2px; }
+   .pl-arr-point { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #EF4444; margin-right: 6px; }
+   .pl-arr-carre { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 3px solid var(--encre); margin-right: 6px; vertical-align: -2px; }
+   .pl-arr-carre-moi { border-color: #2563EB; }
+   .pl-arr-note { font-size: 0.82rem; opacity: 0.7; margin-top: 0.6rem; text-align: center; }
+
+   /* Encadré « dans ton arrondissement », sous l'adresse de départ */
+   .pl-quartier {
+     margin: 2rem 0 0.5rem;
+     padding: 0.7rem 1rem;
      background: white;
      border: var(--trait);
-     border-radius: 16px;
-     box-shadow: 4px 4px 0 var(--encre);
-     padding: 0.6rem 1rem;
+     border-left: 8px solid #2563EB;
+     border-radius: 14px;
+     font-size: 1.05rem;
    }
-   .pl-panne:nth-child(odd) { transform: rotate(-0.4deg); }
-   .pl-panne:nth-child(even) { transform: rotate(0.4deg); }
-   .pl-rang {
-     font-family: 'Bricolage Grotesque', sans-serif;
-     font-weight: 800;
-     font-size: 1.6rem;
-     text-align: center;
-     background: #EF4444;
-     color: white;
-     border: 2px solid var(--encre);
-     border-radius: 12px;
-   }
-   .pl-panne-adresse { font-weight: 700; }
-   .pl-panne-adresse .pl-arr { margin-left: 0.4rem; }
-   .pl-cles { letter-spacing: 2px; }
-   .pl-panne-nb b { font-size: 1.3rem; color: #EF4444; }
-   
+   .pl-quartier .pl-arr { margin-right: 0.4rem; }
+   .pl-rouge { color: #EF4444; }
+   .pl-arr-val b { font-size: 1.1rem; margin-right: 0.3rem; }
+
    /* ---------- Pied de page ---------- */
    .pl-pied {
      margin-top: 3rem;
@@ -265,6 +299,5 @@
    
    /* ---------- Téléphone ---------- */
    @media (max-width: 640px) {
-     .pl-panne { grid-template-columns: 2.2rem 1fr auto; }
-     .pl-cles { display: none; }
+     .pl-arr-legende { font-size: 0.8rem; }
    }

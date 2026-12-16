@@ -1,0 +1,70 @@
+# Tests automatiques sur une machine Ubuntu neuve fournie par GitHub, à chaque push sur main ou develop.
+#  - « deploiement » : fait exactement ce que fera le prof (bash launch.sh, avec Docker) ;
+#  - « developpement » : fait ce que fait un développeur (uv, sans Docker).
+# Dans les deux cas, on vérifie que l'interface répond et que le pipeline a produit ses données.
+name: Tests sur Ubuntu
+
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:  # permet aussi de lancer les tests à la main depuis l'onglet Actions
+
+jobs:
+  deploiement:
+    name: Déploiement (Docker, comme le prof)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le code (l'équivalent du git clone du prof)
+        uses: actions/checkout@v4
+
+      - name: Lancer l'appli avec une seule commande
+        run: nohup bash launch.sh > lancement.log 2>&1 &
+
+      - name: Attendre que l'interface réponde
+        run: |
+          for i in $(seq 1 90); do
+            if curl -fs http://localhost:8501/_stcore/health; then echo " → l'interface répond"; exit 0; fi
+            sleep 5
+          done
+          echo "L'interface ne répond toujours pas après 7 min 30"; exit 1
+
+      - name: Vérifier les données produites par le pipeline
+        run: |
+          ls -l data/raw data/clean data/transformed logs
+          test -s data/raw/belib.csv
+          test -s data/clean/bornes.csv
+          for f in repartition bornes stations pannes; do test -s "data/transformed/$f.csv"; done
+          cat data/transformed/repartition.csv
+
+      - name: Afficher le journal du lancement
+        if: always()
+        run: cat lancement.log
+
+  developpement:
+    name: Développement (uv, sans Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer uv puis Python et les bibliothèques (uv sync)
+        run: |
+          pip install uv==0.11.32
+          uv sync --locked
+
+      - name: Lancer le pipeline
+        run: nohup uv run bash scripts/start.sh > lancement.log 2>&1 &
+
+      - name: Attendre que l'interface réponde
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:8501/_stcore/health; then echo " → l'interface répond"; exit 0; fi
+            sleep 5
+          done
+          echo "L'interface ne répond toujours pas après 5 min"; exit 1
+
+      - name: Afficher le journal du lancement
+        if: always()
+        run: cat lancement.log

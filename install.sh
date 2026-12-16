@@ -1,28 +1,28 @@
 #!/bin/bash
-# install.sh — Installation du projet : vérifie les prérequis, crée les dossiers et construit l'image Docker.
-# Usage : bash install.sh   (une fois, puis après chaque modification du code ou des dépendances)
+# install.sh — Déploiement : vérifie que Docker est prêt, puis construit l'image de l'appli (docker compose build).
+# Usage : bash install.sh   (launch.sh l'appelle automatiquement : pas besoin de le lancer à la main)
+# Seul prérequis sur la machine : Docker (avec Compose, inclus dans Docker Desktop).
+# Python, bash, curl... sont installés DANS l'image (voir le Dockerfile).
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-IMAGE_NAME="watts-up-paris"
+cd "$ROOT_DIR"
 
-echo "[install] 1/3 Vérification des prérequis ..."
-for outil in curl docker; do
-    if ! command -v "$outil" > /dev/null 2>&1; then
-        echo "[install] ERREUR : $outil n'est pas installé." >&2
-        exit 1
-    fi
-done
+if ! command -v docker > /dev/null 2>&1; then
+    echo "[install] ERREUR : Docker n'est pas installé (https://www.docker.com/products/docker-desktop/)." >&2
+    exit 1
+fi
 if ! docker info > /dev/null 2>&1; then
     echo "[install] ERREUR : Docker n'est pas démarré (ouvrez Docker Desktop, puis relancez)." >&2
     exit 1
 fi
+if ! docker compose version > /dev/null 2>&1; then
+    echo "[install] ERREUR : Docker Compose est introuvable (il est inclus dans Docker Desktop)." >&2
+    exit 1
+fi
 
-echo "[install] 2/3 Création des dossiers de travail ..."
-bash "$ROOT_DIR/scripts/create_target.sh"
-
-echo "[install] 3/3 Construction de l'image Docker « $IMAGE_NAME » ..."
-docker build -t "$IMAGE_NAME" "$ROOT_DIR"
-
-echo "[install] Installation terminée. Lancez maintenant : bash launch.sh"
+# Rapide après la première fois : Docker ne refait que les étapes dont les fichiers ont changé
+echo "[install] Construction de l'image (1 à 3 min la première fois, quelques secondes ensuite) ..."
+docker compose build --quiet
+echo "[install] Image prête."

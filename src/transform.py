@@ -6,7 +6,9 @@ Produit dans <dossier_sortie> :
   - repartition.csv : nombre et part des bornes par statut (en-tête de l'appli)
   - bornes.csv      : une ligne par point de recharge, juste ce qu'il faut pour la carte
   - stations.csv    : une ligne par station (bornes au total, libres, en maintenance)
-  - pannes.csv      : les stations qui ont au moins une borne en maintenance, de la plus touchée à la moins touchée
+  - arrondissements.csv : part des bornes libres et des bornes en panne dans chaque arrondissement
+                          (1er à 4e regroupés en « Centre », comme Paris depuis 2020),
+                          et un score (libres − pannes) pour les classer du plus au moins favorable
 """
 
 import re
@@ -26,6 +28,18 @@ def adresse_courte(adresse: str) -> str:
 def arrondissement_court(arrondissement: str) -> str:
     """'05e Arrondissement' → '5e'."""
     return arrondissement.replace(" Arrondissement", "").lstrip("0")
+
+
+def zone_arrondissement(arrondissement: str) -> int | None:
+    """Zone de la carte des arrondissements : 0 pour Paris Centre (1er à 4e, regroupés depuis 2020), sinon le numéro.
+
+    '05e Arrondissement' → 5, '02e Arrondissement' → 0, 'Paris Centre' → 0, texte sans numéro → None.
+    """
+    numero = re.match(r"\s*0*(\d+)", arrondissement)
+    if numero:
+        n = int(numero.group(1))
+        return 0 if n <= 4 else n if n <= 20 else None
+    return 0 if "centre" in arrondissement.lower() else None
 
 
 def main() -> None:
@@ -64,20 +78,36 @@ def main() -> None:
     stations["adresse_courte"] = stations["adresse_station"].map(adresse_courte)
     stations["arr"] = stations["arrondissement"].map(arrondissement_court)
 
-    # 3. Classement des stations touchées par une panne
-    pannes = stations[stations["nb_maintenance"] > 0].sort_values(
-        ["nb_maintenance", "nb_bornes"], ascending=[False, True]
+    # 3. Par arrondissement : part des bornes libres et des bornes en panne, pour savoir où se brancher.
+    #    Les 1er à 4e forment une seule zone, « Centre » : c'est ainsi que Paris les regroupe depuis 2020.
+    stations["zone"] = stations["arrondissement"].map(zone_arrondissement)
+    arrondissements = (
+        stations.dropna(subset=["zone"])
+        .astype({"zone": int})
+        .groupby("zone", as_index=False)
+        .agg(
+            nb_bornes=("nb_bornes", "sum"),
+            nb_disponibles=("nb_disponibles", "sum"),
+            nb_maintenance=("nb_maintenance", "sum"),
+        )
     )
+    arrondissements["arr"] = arrondissements["zone"].map(lambda z: "Centre" if z == 0 else f"{z}e")
+    arrondissements["part_libres"] = (100 * arrondissements["nb_disponibles"] / arrondissements["nb_bornes"]).round(1)
+    arrondissements["part_pannes"] = (100 * arrondissements["nb_maintenance"] / arrondissements["nb_bornes"]).round(1)
+    # Score : beaucoup de bornes libres ET peu de pannes = bon arrondissement pour se brancher
+    arrondissements["score"] = (arrondissements["part_libres"] - arrondissements["part_pannes"]).round(1)
+    arrondissements = arrondissements.sort_values(["score", "nb_bornes"], ascending=[False, False])
+    arrondissements["rang"] = range(1, len(arrondissements) + 1)
 
     # 4. Écriture (repartition.csv en dernier : sa date indique dans l'appli de quand datent les données)
     bornes[["lat", "lon", "adresse_station", "statut"]].to_csv(sortie / "bornes.csv", index=False)
     stations.to_csv(sortie / "stations.csv", index=False)
-    pannes.to_csv(sortie / "pannes.csv", index=False)
+    arrondissements.to_csv(sortie / "arrondissements.csv", index=False)
     repartition.to_csv(sortie / "repartition.csv", index=False)
 
     print("Répartition des statuts :")
     print(repartition.to_string(index=False))
-    print(f"Écrit : {len(stations)} stations, dont {len(pannes)} avec une panne, dans {sortie}/")
+    print(f"Écrit : {len(stations)} stations et {len(arrondissements)} arrondissements dans {sortie}/")
 
 
 if __name__ == "__main__":

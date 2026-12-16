@@ -2,416 +2,301 @@
 
 **Trouver une borne de recharge Belib' libre à Paris, en temps réel.**
 
-Watt's Up Paris est une application web qui affiche l'état en direct des quelque 2 000 points de recharge pour véhicules électriques du réseau public parisien **Belib'**. Elle répond à trois questions :
+Projet du cours d'ingénierie de code (M2 MoSEF, Université Paris 1), par Valérie Kessavane et Solène Gaillot.
 
-1. **Combien de bornes sont libres en ce moment à Paris ?** Une barre en haut de page montre la part de bornes disponibles, occupées, en maintenance ou dans un autre état.
-2. **Où me brancher près de chez moi ?** On tape une adresse, ou on se géolocalise, et l'app propose les 3 stations les plus proches qui ont au moins une borne libre, avec la distance et le temps de marche.
-3. **Quelles stations sont en panne ?** Le « mur des bornes en panne » classe les stations qui ont le plus de bornes en maintenance.
-
-Les données viennent de l'API ouverte de la Ville de Paris ([Paris Data — Belib' temps réel](https://opendata.paris.fr/explore/dataset/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/)). Elles sont récupérées à nouveau à chaque lancement de l'application.
-
----
+![Page d'accueil de Watt's Up Paris](docs/accueil.png)
 
 ## Sommaire
 
-1. [Lancer l'application en local](#1-lancer-lapplication-en-local)
-2. [Architecture et fonctionnement de chaque étape](#2-architecture-et-fonctionnement-de-chaque-étape)
-3. [Guide d'utilisation de l'application](#3-guide-dutilisation-de-lapplication)
-4. [Structure du projet](#4-structure-du-projet)
+1. [Ce que fait l'application](#1-ce-que-fait-lapplication)
+2. [Lancer l'application](#2-lancer-lapplication)
+3. [Fonctionnement du code, étape par étape](#3-fonctionnement-du-code-étape-par-étape)
+4. [Utiliser l'application](#4-utiliser-lapplication)
 
 ---
 
-## 1. Lancer l'application en local
+## 1. Ce que fait l'application
 
-### 1.1 Prérequis
+Paris compte environ 2 000 points de recharge publics **Belib'** pour les voitures électriques. Avant d'arriver devant une borne, on ne sait pas si elle est libre, occupée ou en panne. Watt's Up Paris récupère l'état de toutes les bornes sur l'open data de la Ville de Paris, le nettoie, le transforme, puis l'affiche dans une page web qui répond à trois questions :
+
+- **Combien de bornes sont libres en ce moment ?** La part de bornes disponibles, occupées et en maintenance dans tout Paris.
+- **Où me brancher près de chez moi ?** À partir d'une adresse ou de sa position, les 3 stations les plus proches qui ont au moins une borne libre, avec la distance et le temps de marche, et une carte de toutes les bornes.
+- **Dans quel arrondissement se brancher ?** Une carte de Paris qui colore chaque arrondissement selon ses bornes libres et ses pannes.
+
+Les données viennent de l'API [Belib' : disponibilité en temps réel](https://opendata.paris.fr/explore/dataset/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/) de Paris Data. Elle est gratuite et ne demande ni compte ni clé. Les données sont récupérées automatiquement à chaque lancement de l'application.
+
+---
+
+## 2. Lancer l'application
+
+### 2.1 Ce qu'il faut installer
+
+**Docker**, avec Docker Compose, et **Git** pour récupérer le projet. Rien d'autre : Python, les bibliothèques, bash et curl sont installés dans l'image Docker du projet.
 
 | | macOS | Linux (Ubuntu) | Windows 10 / 11 |
 | --- | --- | --- | --- |
-| **Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | Docker Engine : `sudo apt install docker.io`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
-| **uv** | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
-| **bash + curl** | déjà installés | déjà installés | [Git for Windows](https://git-scm.com/download/win), qui fournit **Git Bash** et curl |
-| **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd) |
+| **Docker** | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
+| **Terminal** | Terminal | Terminal | **Git Bash** (installé avec [Git for Windows](https://git-scm.com/download/win)) |
 
-Il faut aussi une connexion internet au lancement, pour télécharger les données.
+Docker doit être **démarré** avant le lancement : ouvrir Docker Desktop et attendre qu'il indique *running*. Sur Linux, le service démarre tout seul. Il faut aussi une connexion internet, pour télécharger les données.
 
-> **Docker doit être démarré** avant chaque utilisation : ouvrir Docker Desktop et attendre qu'il indique *running*. Sur Linux, le service démarre tout seul.
-
-### 1.2 Lancement (mêmes commandes sur Mac, Linux et Windows)
-
-Ouvrir un terminal **dans le dossier du projet** (`Watts-Up-Paris`). Sur Windows, faire un clic droit dans le dossier puis *Open Git Bash here*.
-
-**Étape 1 : créer l'environnement Python avec uv** (une fois, puis après chaque changement de dépendances)
+### 2.2 Les commandes
 
 ```bash
-uv sync
+git clone https://github.com/sg04364/Watts-Up-Paris.git
+cd Watts-Up-Paris && bash launch.sh
 ```
 
-uv lit `pyproject.toml` et `uv.lock`, télécharge Python 3.12 s'il n'est pas installé, puis crée un environnement virtuel `.venv/` avec exactement les versions de bibliothèques fixées dans `uv.lock`. Cet environnement sert à développer (éditeur de code, lancement sans Docker). Docker, lui, refait la même installation dans son image.
-
-**Étape 2 : installer le projet** (une fois, puis après chaque modification du code)
-
-```bash
-bash install.sh
-```
-
-Ce script vérifie que `curl` et `docker` sont présents et que Docker est démarré. Il crée ensuite les dossiers `data/` et `logs/`, puis construit l'image Docker `watts-up-paris`. La première fois, cela prend quelques minutes, le temps de télécharger l'image Python et les bibliothèques.
-
-**Étape 3 : lancer l'application**
-
-```bash
-bash launch.sh
-```
-
-Le script télécharge les données, les nettoie, les transforme, puis démarre l'interface. Quand le terminal affiche :
+La première fois, la construction de l'image prend 1 à 3 minutes. Quand l'application est prête, le terminal affiche :
 
 ```
-[app] Interface disponible sur http://localhost:8501 (Ctrl+C pour arrêter)
+[launch] Watt's Up Paris est prête : http://localhost:8501 (Ctrl+C pour arrêter)
 ```
 
-**Étape 4 : ouvrir l'application** en cliquant sur le lien **http://localhost:8501** (Cmd+clic sur Mac, Ctrl+clic sur Linux et Windows), ou en le copiant dans un navigateur.
+et le navigateur s'ouvre tout seul. Sinon, aller sur http://localhost:8501.
 
-**Arrêter** : `Ctrl+C` dans le terminal.
-**Rafraîchir les données** : arrêter, puis relancer `bash launch.sh`.
+- **Arrêter** : `Ctrl+C` dans le terminal.
+- **Avoir des données plus récentes** : arrêter, puis relancer `bash launch.sh`.
+- **Le port 8501 est déjà pris** : `PORT=8600 bash launch.sh`, puis ouvrir http://localhost:8600.
 
-### 1.3 Variante sans Docker (uv seul)
+### 2.3 En cas de problème
 
-Si Docker ne peut pas être installé, on peut lancer chaque étape directement avec uv, après `uv sync`.
-
-macOS / Linux (Terminal) :
-
-```bash
-bash scripts/create_target.sh
-bash scripts/data_getter.sh data/raw/belib.csv
-uv run python src/clean.py data/raw/belib.csv data/clean/bornes.csv
-uv run python src/transform.py data/clean/bornes.csv data/transformed
-DATA_DIR=data/transformed uv run streamlit run src/app.py
-```
-
-Windows (PowerShell) :
-
-```powershell
-mkdir -Force data\raw, data\clean, data\transformed
-curl.exe -sSf -o data\raw\belib.csv "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/exports/csv"
-uv run python src\clean.py data\raw\belib.csv data\clean\bornes.csv
-uv run python src\transform.py data\clean\bornes.csv data\transformed
-$env:DATA_DIR = "data\transformed"; uv run streamlit run src\app.py
-```
-
-La variable `DATA_DIR` indique à l'interface où lire les données préparées. Dans Docker, elle vaut `/data/transformed` par défaut.
-
-### 1.4 Dépannage
-
-| Message | Cause | Solution |
-| --- | --- | --- |
-| `Docker n'est pas démarré` | Docker Desktop est fermé | L'ouvrir, attendre *running*, relancer |
-| `permission denied ... docker.sock` (Linux) | L'utilisateur n'est pas dans le groupe `docker` | `sudo usermod -aG docker $USER`, puis se déconnecter et se reconnecter |
-| `port is already allocated` | Le port 8501 est déjà pris (ancienne app encore lancée) | `docker ps` pour voir le conteneur, `docker rm -f <nom>` pour l'arrêter, ou `Ctrl+C` dans l'autre terminal |
-| `"/.streamlit": not found` ou `"/uv.lock": not found` | Un fichier caché manque dans le dossier | Vérifier avec `ls -a` que `.streamlit/`, `uv.lock` et `.dockerignore` sont présents |
-| `aucune donnée disponible` | Pas d'internet ou API indisponible au premier lancement | Vérifier la connexion, relancer |
-| `$'\r': command not found` (Windows) | Scripts convertis en fins de ligne Windows | Récupérer le projet avec Git : le fichier `.gitattributes` garde les scripts en format Linux |
-
-### 1.5 Gérer les dépendances avec uv
-
-```bash
-uv add nom-du-paquet   # ajoute une dépendance dans pyproject.toml et met à jour uv.lock
-uv lock --upgrade      # met à jour toutes les versions permises
-```
-
-Puis relancer `bash install.sh` pour reconstruire l'image Docker.
-
----
-
-## 2. Architecture et fonctionnement de chaque étape
-
-### 2.1 Vue d'ensemble
-
-L'application suit une architecture en **pipeline ETL** (*Extract, Transform, Load*) en quatre étapes. Chaque étape lit le résultat de la précédente dans un dossier dédié et écrit le sien dans le suivant :
-
-```
-   API Paris Open Data
-          │  HTTPS (curl)
-          ▼
- ┌──────────────────┐   data/raw/belib.csv
- │ 1. data_getter   │ ─────────────────────────┐
- │    bash + curl   │                          │
- └──────────────────┘                          ▼
-                                     ┌──────────────────┐   data/clean/bornes.csv
-                                     │ 2. clean         │ ──────────────────────────┐
-                                     │    Python/pandas │                           │
-                                     └──────────────────┘                           ▼
-                                                                          ┌──────────────────┐
-                                                                          │ 3. transform     │
-                                                                          │    Python/pandas │
-                                                                          └──────────────────┘
-                                                                                    │ data/transformed/
-                                                                                    │  repartition.csv
-                                                                                    │  stations.csv
-                                                                                    │  bornes.csv
-                                                                                    │  pannes.csv
-                                                                                    ▼
-                                                                          ┌──────────────────┐
-                                                        navigateur  ◀──── │ 4. app           │
-                                                     localhost:8501       │    Streamlit     │
-                                                                          └──────────────────┘
-```
-
-Ce découpage a plusieurs avantages :
-
-- **Chaque étape a une seule responsabilité.** On peut la lancer, la tester et la déboguer seule (par exemple `bash scripts/clean.sh`).
-- **Les fichiers intermédiaires sont conservés.** On peut ouvrir `data/raw/belib.csv` ou `data/clean/bornes.csv` pour vérifier ce qu'une étape a produit.
-- **L'interface ne fait aucun calcul lourd.** Elle affiche des fichiers déjà prêts, donc elle s'ouvre vite. Le seul calcul fait en direct, la recherche des stations proches, dépend de l'adresse tapée et ne peut pas être préparé à l'avance.
-- **Le mode dégradé est possible.** Si l'API ne répond pas, l'app réaffiche les dernières données préparées.
-
-### 2.2 Technologies et langages
-
-| Élément | Technologie | Rôle |
-| --- | --- | --- |
-| Orchestration et téléchargement | **Bash** + **curl** | Enchaîner les étapes, télécharger les données, gérer les erreurs et les logs |
-| Nettoyage et transformation | **Python 3.12** + **pandas** | Manipuler des tableaux de données (lecture CSV, filtres, regroupements) |
-| Interface web | **Streamlit** | Construire une application web en Python, sans écrire de JavaScript |
-| Carte | **pydeck** (deck.gl) + fond de carte **Carto Positron** | Afficher des milliers de points sur une carte interactive |
-| Recherche d'adresse | **requests** + API **Géoplateforme IGN** | Transformer une adresse tapée en coordonnées GPS (géocodage) |
-| Composants additionnels | **streamlit-searchbox**, **streamlit-js-eval** | Barre de recherche avec suggestions, géolocalisation du navigateur |
-| Style | **CSS** (`src/style.css`) + thème `.streamlit/config.toml` | Identité visuelle (couleurs, polices, cartes) |
-| Environnement Python | **uv** (`pyproject.toml`, `uv.lock`) | Déclarer les dépendances et fixer leurs versions exactes |
-| Conteneurisation | **Docker** | Faire tourner le code Python de la même façon sur toutes les machines |
-
-Aucune clé d'API n'est nécessaire : les trois services externes (Paris Open Data, Géoplateforme IGN, Carto) sont gratuits et ouverts.
-
-### 2.3 Environnement : uv et Docker
-
-**uv** gère l'environnement Python :
-
-- `pyproject.toml` déclare le projet (`watts-up-paris`), la version minimale de Python (3.12) et les bibliothèques nécessaires, avec leurs versions.
-- `uv.lock` est généré par uv. Il fixe la version exacte de **toutes** les bibliothèques, y compris les dépendances des dépendances (42 paquets). Deux personnes qui lancent `uv sync` obtiennent donc exactement le même environnement.
-- `[tool.uv] package = false` indique que le projet est une application (des scripts dans `src/`) et non une bibliothèque à installer.
-
-**Docker** isole l'exécution. Le `Dockerfile` construit une image unique, `watts-up-paris`, utilisée par les étapes 2, 3 et 4 :
-
-1. Il part de l'image officielle `python:3.12-slim` (Linux minimal avec Python 3.12).
-2. Il copie le binaire `uv` depuis son image officielle (`ghcr.io/astral-sh/uv`).
-3. Il copie `pyproject.toml` et `uv.lock`, puis lance `uv sync --frozen --no-dev`. `--frozen` installe exactement ce que dit `uv.lock`, sans rien recalculer. Cette étape est placée avant la copie du code pour que Docker la garde en cache : tant que les dépendances ne changent pas, une modification du code ne relance pas l'installation.
-4. Il ajoute l'environnement `.venv` au `PATH`, puis copie `.streamlit/` et `src/`.
-
-Les données ne sont **pas** copiées dans l'image (voir `.dockerignore`). Elles sont **montées** au moment de l'exécution (`docker run --mount type=bind ...`) : le conteneur lit et écrit directement dans le dossier `data/` de l'ordinateur. L'image reste ainsi légère et les données survivent à l'arrêt du conteneur.
-
-**Scripts partagés.** `scripts/commun.sh` est chargé par `clean.sh`, `transform.sh` et `app.sh` (`source`). Il définit :
-
-- le nom de l'image et le chemin racine du projet ;
-- la fonction `log`, qui écrit chaque message horodaté à l'écran **et** dans `logs/<étape>.log` (grâce à `tee -a`) ;
-- la fonction `lancer_python`, qui exécute un script Python dans un conteneur jetable (`--rm`) avec `data/` monté sur `/data` ;
-- une compatibilité Windows (Git Bash) : il convertit le chemin du projet au format Windows (`pwd -W`) et désactive la réécriture automatique des chemins par Git Bash (`MSYS_NO_PATHCONV=1`).
-
-Tous les scripts commencent par `set -euo pipefail` : ils s'arrêtent à la première erreur, refusent les variables non définies, et détectent l'échec d'une commande même au milieu d'un enchaînement `|`.
-
-### 2.4 Installation : `install.sh`
-
-Lancé une fois. Il fait trois choses :
-
-1. **Vérifier les prérequis** : `command -v curl docker`, puis `docker info` pour s'assurer que Docker est démarré. Sinon, il affiche un message clair et s'arrête.
-2. **Créer les dossiers de travail** en appelant `scripts/create_target.sh`, qui fait `mkdir -p` sur `data/raw`, `data/clean`, `data/transformed` et `logs`. `mkdir -p` peut être relancé sans risque.
-3. **Construire l'image Docker** : `docker build -t watts-up-paris .`
-
-### 2.5 Orchestration : `launch.sh`
-
-C'est le chef d'orchestre. Il enchaîne les étapes 1 à 3 avec `&&` : chaque étape ne démarre que si la précédente a réussi.
-
-- **Si tout réussit** : « Données à jour. », puis lancement de l'interface (étape 4).
-- **Si une étape échoue** (réseau coupé, API indisponible) **mais que des données préparées existent déjà** (`data/transformed/repartition.csv`) : un avertissement s'affiche et l'interface démarre quand même avec les dernières données. C'est le **mode dégradé**.
-- **Si rien n'existe** : message d'erreur et arrêt.
-
-Les données sont donc rafraîchies **à chaque lancement**, et non en continu. Un choix délibéré : une boucle de mise à jour en arrière-plan compliquait le code et le déploiement, alors que l'usage réel (ouvrir l'app pour trouver une borne) n'en a pas besoin. L'interface indique toujours l'heure des données affichées (voir §3.1).
-
-### 2.6 Étape 1 — Récupération : `scripts/data_getter.sh` (Bash)
-
-**Entrée** : l'API Paris Open Data. **Sortie** : `data/raw/belib.csv`.
-
-```bash
-bash scripts/data_getter.sh data/raw/belib.csv
-```
-
-1. **Vérifier l'argument** : le script attend exactement un chemin de sortie (`$# -ne 1`).
-2. **Télécharger dans un fichier temporaire** créé avec `mktemp`. Une commande `trap ... EXIT` garantit qu'il sera supprimé même en cas d'erreur. On n'écrase donc jamais un bon fichier avec un téléchargement raté.
-3. **Appeler l'API** avec `curl -sS --fail --max-time 60` sur le point d'accès d'export CSV (API Opendatasoft v2.1). `--fail` fait échouer curl si le serveur répond par une erreur HTTP, `--max-time 60` évite d'attendre indéfiniment.
-4. **Contrôler le contenu** :
-   - la première ligne doit contenir la colonne `id_pdc`, sinon ce n'est pas le bon fichier (page d'erreur, format modifié) ;
-   - le fichier doit avoir plus d'une ligne, sinon il ne contient que l'en-tête.
-5. **Mesurer la fraîcheur** : le script extrait la 4ᵉ colonne (`last_updated`) avec `cut -d ';' -f 4`, la trie et garde la date la plus récente.
-6. **Remplacer l'ancien fichier** avec `mv`, qui est une opération atomique, puis écrire dans le log le nombre de lignes et la date du dernier changement d'état.
-
-Le CSV brut, séparé par des `;`, contient une ligne par point de recharge (PDC) avec les colonnes `id_pdc`, `statut_pdc`, `url_description_pdc`, `last_updated`, `arrondissement`, `adresse_station`, `coordonneesxy` et `code_insee_commune`.
-
-### 2.7 Étape 2 — Nettoyage : `src/clean.py` (Python/pandas, lancé par `scripts/clean.sh`)
-
-**Entrée** : `data/raw/belib.csv`. **Sortie** : `data/clean/bornes.csv`.
-
-Nettoyer, c'est rendre les données utilisables **sans rien calculer de nouveau** : une ligne par point de recharge, des colonnes au bon format, et les lignes inutilisables écartées.
-
-`clean.sh` vérifie que le fichier brut existe, puis lance `python src/clean.py /data/raw/belib.csv /data/clean/bornes.csv` dans Docker. Les chemins `/data/...` sont ceux vus depuis l'intérieur du conteneur.
-
-Le script Python :
-
-1. **Lit le CSV** avec `pd.read_csv(..., sep=";")`.
-2. **Supprime les doublons** sur l'identifiant `id_pdc` (`drop_duplicates`) : un point de recharge ne doit apparaître qu'une fois.
-3. **Sépare les coordonnées** : la colonne `coordonneesxy` (`"48.839592, 2.3480084"`) est découpée sur la virgule (`str.split(",", expand=True)`) en deux colonnes numériques, `lat` et `lon`. `pd.to_numeric(errors="coerce")` transforme les valeurs invalides en `NaN` au lieu de planter.
-4. **Convertit les dates** : `last_updated` passe de l'UTC à l'heure de Paris (`tz_convert("Europe/Paris")`).
-5. **Simplifie les statuts** avec un dictionnaire de correspondance (`map`) :
-
-   | Statut de l'API | Statut dans l'app |
-   | --- | --- |
-   | Disponible | Disponible |
-   | Occupé (en charge) | Occupée |
-   | En maintenance | En maintenance |
-   | tout autre statut (Inconnu, Mise en service planifiée…) | Autre (`fillna`) |
-
-6. **Écarte les lignes sans coordonnées** (`dropna(subset=["lat", "lon"])`), impossibles à placer sur une carte.
-7. **Écrit** seulement les colonnes utiles : `id_pdc`, `statut`, `statut_pdc`, `last_updated`, `arrondissement`, `adresse_station`, `lat`, `lon`.
-
-Exemple de sortie : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) sans coordonnées` → `Écrit : 2027 points de recharge nettoyés`.
-
-### 2.8 Étape 3 — Transformation : `src/transform.py` (Python/pandas, lancé par `scripts/transform.sh`)
-
-**Entrée** : `data/clean/bornes.csv`. **Sortie** : quatre fichiers dans `data/transformed/`, chacun adapté à une partie de l'interface.
-
-1. **`repartition.csv`** — combien de bornes par statut (en-tête de l'app).
-   `value_counts()` compte les statuts. `reindex(ORDRE_STATUTS, fill_value=0)` impose un ordre fixe et met 0 pour un statut absent, ce qui évite un plantage de l'interface. La colonne `part` donne le pourcentage, arrondi à 0,1.
-
-2. **`stations.csv`** — une ligne par station (une station regroupe plusieurs bornes à la même adresse).
-   Le script ajoute deux colonnes booléennes, `disponible` et `maintenance`, puis regroupe par `adresse_station` et `arrondissement` (`groupby(...).agg(...)`) :
-   - `lat`, `lon` : moyenne des coordonnées des bornes (le centre de la station) ;
-   - `nb_bornes` : nombre de bornes (`count`) ;
-   - `nb_disponibles`, `nb_maintenance` : somme des booléens (`True` compte 1).
-
-   Il ajoute aussi deux colonnes d'affichage :
-   - `adresse_courte` : expression régulière `\s*\b75\d{3}\b.*$`, qui retire le code postal et la ville (`"36 rue Claude Bernard 75005 PARIS"` → `"36 rue Claude Bernard"`) ;
-   - `arr` : `"05e Arrondissement"` → `"5e"`.
-
-3. **`pannes.csv`** — les stations qui ont au moins une borne en maintenance, triées par nombre de bornes en maintenance décroissant puis par nombre total de bornes croissant. À nombre de pannes égal, une petite station passe donc devant, car elle est proportionnellement plus touchée.
-
-4. **`bornes.csv`** — une ligne par borne avec seulement `lat`, `lon`, `adresse_station` et `statut` : juste ce qu'il faut pour la carte.
-
-`repartition.csv` est écrit **en dernier**. L'interface utilise sa date de modification comme « heure des données » : il n'est mis à jour que si tous les autres fichiers ont bien été écrits avant.
-
-### 2.9 Étape 4 — Interface : `src/app.py` + `src/geo.py` (Streamlit, lancé par `scripts/app.sh`)
-
-**Entrée** : `data/transformed/`. **Sortie** : une page web sur http://localhost:8501.
-
-`app.sh` vérifie que les données transformées existent, supprime un éventuel ancien conteneur `watts-up-paris-app` (`docker rm -f`), puis lance `streamlit run src/app.py` dans Docker avec :
-
-- `-p 8501:8501` : relie le port 8501 de l'ordinateur à celui du conteneur ;
-- `data/transformed` monté **en lecture seule** (`readonly`) : l'interface ne peut pas modifier les données ;
-- `--server.address=0.0.0.0` : le serveur accepte les connexions venant de l'extérieur du conteneur, indispensable pour que le navigateur de l'ordinateur puisse l'atteindre ;
-- `--server.headless=true` et `--browser.gatherUsageStats=false` : pas d'ouverture de navigateur dans le conteneur, pas de statistiques envoyées.
-
-**Fonctionnement de Streamlit.** Streamlit réexécute tout le script `app.py` de haut en bas à chaque interaction (clic, saisie). Pour ne pas relire les CSV à chaque fois, la fonction `charger` est décorée par `@st.cache_data`. La date de modification du fichier fait partie de la clé du cache : si `launch.sh` régénère les données, elles sont relues automatiquement. Ce qui doit survivre entre deux exécutions (l'adresse choisie, la station zoomée) est stocké dans `st.session_state`.
-
-**Séparation `app.py` / `geo.py`.** La logique géographique est isolée dans `geo.py`, pour être testable sans lancer l'interface :
-
-- `suggestions_adresses(texte)` interroge l'API de géocodage de l'IGN (`data.geopf.fr/geocodage/search`, délai maximal de 5 s). Elle renvoie jusqu'à 5 adresses avec leurs coordonnées, celles de Paris en premier (code commune qui commence par `751`). Elle ne cherche rien en dessous de 3 caractères. Attention, le format GeoJSON donne la longitude **avant** la latitude.
-- `distance_km(...)` calcule la distance à vol d'oiseau avec la **formule de haversine**, qui tient compte de la courbure de la Terre (rayon 6 371 km). Elle est vectorisée avec numpy : toutes les stations sont calculées en une seule opération.
-- `stations_proches(stations, lat, lon, n=3)` garde les stations qui ont au moins une borne disponible, calcule leur distance, et renvoie les 3 plus proches (`nsmallest`).
-- `minutes_a_pied(distance)` estime le temps de marche à 5 km/h (au moins 1 minute).
-
-**Robustesse.** Si l'API d'adresses ne répond pas, `suggerer_adresses` attrape l'exception `requests.RequestException` et renvoie une liste vide : pas de suggestions, mais pas de plantage. Les adresses affichées passent par `html.escape` avant d'être injectées dans le HTML de la page.
-
-**Style.** `src/style.css` est injecté dans la page (fond crème, contours noirs épais, ombres décalées, accent jaune, polices *Bricolage Grotesque* et *DM Sans*). `.streamlit/config.toml` définit le thème Streamlit (couleurs principales). Il limite aussi le serveur à `localhost` quand on lance l'app sans Docker ; dans Docker, `app.sh` remplace ce réglage par `0.0.0.0`.
-
-### 2.10 Logs
-
-Chaque étape écrit dans son propre fichier, en plus de l'affichage à l'écran :
-
-| Fichier | Contenu |
+| Message | Solution |
 | --- | --- |
-| `logs/data_getter.log` | Téléchargements : nombre de lignes, date du dernier changement d'état, erreurs réseau |
-| `logs/clean.log` | Lignes lues, doublons et points sans coordonnées écartés |
-| `logs/transform.log` | Répartition des statuts, nombre de stations et de stations en panne |
-| `logs/app.log` | Démarrages de l'interface |
+| `Docker n'est pas installé` ou `Docker n'est pas démarré` | Installer ou ouvrir Docker Desktop, attendre *running*, relancer. |
+| `Docker Compose est introuvable` | Installer Docker Desktop, ou `docker-compose-v2` sur Ubuntu. |
+| `permission denied ... docker.sock` (Linux) | `sudo usermod -aG docker $USER`, puis se déconnecter et se reconnecter. |
+| `port is already allocated` | `PORT=8600 bash launch.sh`. |
+| `read-only file system` | Le disque est plein : libérer de la place, redémarrer Docker Desktop, relancer. |
+| `mise à jour impossible` | Pas d'internet ou API indisponible : l'application démarre avec les dernières données préparées, s'il y en a. |
+| `$'\r': command not found` (Windows) | Récupérer le projet avec `git clone` et non en zip : `.gitattributes` garde les scripts au format Linux. |
 
-Chaque ligne est horodatée (`[AAAA-MM-JJ HH:MM:SS] [étape] message`). Les fichiers grossissent à chaque lancement, ce qui donne un historique.
+### 2.4 Sans Docker, pour développer
 
----
+Docker sert à déployer. Pour développer, on lance les mêmes scripts directement sur sa machine avec [uv](https://docs.astral.sh/uv/), qui installe Python 3.12 et les bibliothèques :
 
-## 3. Guide d'utilisation de l'application
+```bash
+uv sync                          # crée l'environnement .venv avec les versions de uv.lock
+uv run bash scripts/start.sh     # tout le pipeline, puis l'interface sur http://localhost:8501
+uv run bash scripts/clean.sh     # ou une seule étape
+```
 
-### 3.1 L'en-tête : l'état du réseau en un coup d'œil
-
-- **Le badge** en haut indique l'heure des données :
-  - noir et jaune, « ⚡ Belib' en direct · 11:44 », si elles ont moins de 15 minutes ;
-  - rouge, « ⏳ Données Belib' de 11:44 · il y a 1 h 20 », si elles sont plus anciennes. Il suffit alors de relancer `bash launch.sh`.
-- **La phrase d'accroche** donne la part de bornes libres : « En ce moment, 55 % des bornes de recharge de Paris sont libres. »
-- **La barre colorée** montre la répartition des statuts : 🟩 Disponible, 🟧 Occupée, 🟥 En maintenance, ⬜ Autre. La légende en dessous donne le nombre exact de bornes pour chaque statut.
-
-### 3.2 « Où veux-tu te brancher ? » : trouver une borne libre
-
-Deux façons d'indiquer son point de départ :
-
-1. **Taper une adresse** dans la barre de recherche, par exemple *10 rue de Rivoli*. Des suggestions apparaissent dès 3 caractères, environ 300 ms après la dernière frappe. Cliquer sur la bonne adresse.
-2. **Cliquer sur « 📍 Me localiser »** : le navigateur demande l'autorisation de partager sa position. En cas de refus, un message invite à taper l'adresse.
-
-L'app affiche alors **les 3 stations les plus proches qui ont au moins une borne libre**, sous forme de cartes :
-
-- 🥇 🥈 🥉 : le classement par distance, avec l'arrondissement ;
-- l'adresse de la station ;
-- une **jauge** : une case verte par borne libre et une case grise par borne prise (12 cases au maximum, un « + » s'il y en a plus) ;
-- « **3 libres sur 6** » ;
-- « 🚶 **450 m · ~5 min** » : distance à vol d'oiseau et temps de marche estimé à 5 km/h. Le vrai trajet est souvent un peu plus long.
-
-Le bouton **« 🔍 Voir sur la carte »** sous chaque carte zoome la carte sur cette station.
-
-Si aucune borne libre n'est à moins de 10 km (adresse hors de Paris), un message le signale.
-
-### 3.3 La carte
-
-- **Par défaut**, elle montre tout Paris. Chaque point est une borne, colorée selon son statut (mêmes couleurs que la barre d'en-tête).
-- **Après une recherche**, elle zoome sur le quartier. 🔵 marque le point de départ et 🟡 les 3 stations conseillées.
-- **Survoler un point** affiche l'adresse de la station et le statut de la borne.
-- **L'interrupteur « Montrer seulement les bornes libres »** masque les bornes occupées, en maintenance ou dans un autre état.
-- On peut zoomer à la molette et se déplacer en cliquant-glissant.
-
-### 3.4 Le mur des bornes en panne
-
-En bas de page :
-
-- une phrase résume la situation : « **29** stations sur 401 ont au moins une borne en maintenance en ce moment » ;
-- le **top 5** des stations les plus touchées, avec leur rang, leur adresse, leur arrondissement, une clé 🔧 par borne en maintenance et le ratio « 3/4 » (bornes en maintenance / bornes de la station).
-
-S'il n'y a aucune panne : « Aucune borne en panne. Champagne ! 🥂 »
-
-### 3.5 Sources
-
-Le pied de page renvoie vers les sources des données : Paris Data (Belib' temps réel) et la Géoplateforme de l'IGN (adresses).
+Pour ajouter une bibliothèque : `uv add nom-du-paquet`, puis commiter `pyproject.toml` et `uv.lock`.
 
 ---
 
-## 4. Structure du projet
+## 3. Fonctionnement du code, étape par étape
+
+### 3.1 Vue d'ensemble
+
+Le code suit le schéma vu en cours : un **pipeline** dont chaque étape est un module séparé, lancé par son propre script bash, qui lit le résultat de l'étape précédente dans un dossier et écrit le sien dans le suivant.
+
+```
+API Paris Data ──curl──▶ data/raw/ ──pandas──▶ data/clean/ ──pandas──▶ data/transformed/ ──▶ interface
+                 Étape 1             Étape 2               Étape 3                       Étape 4
+              Extraction            Nettoyage           Transformation                  Affichage
+            data_getter.sh     clean.sh → clean.py   transform.sh → transform.py     app.sh → app.py
+```
+
+C'est un pipeline de type **ETL** (*Extract, Transform, Load*) : l'étape 1 extrait les données, les étapes 2 et 3 les transforment, l'étape 4 les met à disposition. Ce découpage permet de lancer, tester et corriger chaque étape seule, et de garder les fichiers intermédiaires pour vérifier ce qu'une étape a produit. L'interface ne fait presque aucun calcul : elle affiche des fichiers déjà prêts.
+
+Les quatre étapes sont enchaînées par `scripts/start.sh`. Au lancement avec Docker, `launch.sh` construit l'image puis démarre un conteneur qui exécute `start.sh`.
+
+| Élément | Technologie |
+| --- | --- |
+| Scripts, extraction | Bash, curl |
+| Nettoyage, transformation | Python 3.12, pandas |
+| Interface | Streamlit, pydeck (carte des bornes), SVG (carte des arrondissements) |
+| Recherche d'adresse | API de géocodage de la Géoplateforme IGN (gratuite, sans clé) |
+| Environnement Python | uv (`pyproject.toml`, `uv.lock`) |
+| Déploiement | Docker, Docker Compose |
+| Tests | GitHub Actions sur Ubuntu |
+
+Organisation du dépôt :
 
 ```
 Watts-Up-Paris/
-├── install.sh              # Installation : prérequis, dossiers, image Docker
-├── launch.sh               # Lancement : étapes 1 → 2 → 3 → 4
-├── Dockerfile              # Image Docker (Python 3.12 + uv + dépendances)
-├── pyproject.toml          # Projet et dépendances (uv)
-├── uv.lock                 # Versions exactes des dépendances (généré par uv)
-├── .streamlit/config.toml  # Thème Streamlit et adresse du serveur
-├── .dockerignore           # Fichiers exclus de l'image (data, logs, .venv, .git)
-├── .gitignore              # Fichiers exclus de Git (données générées, .venv, logs)
-├── .gitattributes          # Garde les scripts .sh en fins de ligne Linux (LF)
+├── launch.sh               # lancement en une commande
+├── install.sh              # vérifie Docker et construit l'image (appelé par launch.sh)
+├── Dockerfile              # contenu de l'image : Python 3.12, bash, curl, uv, bibliothèques, code
+├── docker-compose.yml      # comment lancer l'image : port, dossiers partagés, utilisateur
+├── pyproject.toml, uv.lock, .python-version   # environnement Python (uv)
 ├── scripts/
-│   ├── commun.sh           # Réglages et fonctions partagés (log, lancer_python)
-│   ├── create_target.sh    # Crée data/ et logs/
-│   ├── data_getter.sh      # Étape 1 : téléchargement (bash + curl)
-│   ├── clean.sh            # Étape 2 : lance src/clean.py dans Docker
-│   ├── transform.sh        # Étape 3 : lance src/transform.py dans Docker
-│   └── app.sh              # Étape 4 : lance l'interface dans Docker
+│   ├── start.sh            # enchaîne les étapes 1 → 2 → 3 → 4
+│   ├── commun.sh           # fonction de log partagée
+│   ├── create_target.sh    # crée data/ et logs/
+│   ├── data_getter.sh      # étape 1 : extraction (bash + curl)
+│   ├── clean.sh            # étape 2 : lance src/clean.py
+│   ├── transform.sh        # étape 3 : lance src/transform.py
+│   └── app.sh              # étape 4 : lance l'interface
 ├── src/
-│   ├── clean.py            # Nettoyage (pandas)
-│   ├── transform.py        # Transformation (pandas)
-│   ├── app.py              # Interface Streamlit
-│   ├── geo.py              # Géocodage, distances, stations proches
-│   └── style.css           # Identité visuelle
-├── data/                   # Créé par install.sh (non versionné)
-│   ├── raw/                # Données brutes de l'API
-│   ├── clean/              # Données nettoyées
-│   └── transformed/        # Données prêtes à afficher
-└── logs/                   # Un fichier de log par étape (non versionné)
+│   ├── clean.py            # étape 2 : nettoyage (pandas)
+│   ├── transform.py        # étape 3 : transformation (pandas)
+│   ├── app.py              # étape 4 : interface Streamlit
+│   ├── geo.py              # recherche d'adresse, distances, stations proches
+│   ├── carte_paris.json    # contours fixes des arrondissements
+│   └── style.css           # mise en forme de la page
+├── .streamlit/config.toml  # thème Streamlit
+├── .github/workflows/      # test automatique sur Ubuntu
+├── docs/                   # captures d'écran du README
+├── data/                   # créé au lancement, non versionné (raw/, clean/, transformed/)
+└── logs/                   # un journal par étape, non versionné
 ```
+
+### 3.2 Le lancement : `launch.sh`, `install.sh` et l'image Docker
+
+Ces deux scripts sont les seuls qui tournent sur la machine de la personne qui déploie, et ils ne contiennent que des commandes Docker.
+
+**`install.sh`** vérifie que Docker est installé (`command -v docker`), démarré (`docker info`) et que Compose est disponible (`docker compose version`). Sinon, il affiche un message clair et s'arrête. Il construit ensuite l'image avec `docker compose build`.
+
+**`launch.sh`** appelle `install.sh`, crée les dossiers `data/` et `logs/`, puis lance le conteneur avec `docker compose up`. En parallèle, une petite fonction attend que l'interface réponde (`curl` sur `/_stcore/health`, l'adresse de contrôle de Streamlit) et ouvre le navigateur (`open` sur Mac, `xdg-open` sur Linux, `start` sur Windows). À l'arrêt (`Ctrl+C`), `docker compose down` supprime le conteneur.
+
+**L'image** (`Dockerfile`). Une image est un modèle figé qui contient un système et tout ce qu'il faut pour faire tourner l'application ; un conteneur est une exécution de cette image. La nôtre :
+
+1. part de l'image officielle `python:3.12-slim-trixie` (un Debian 13 minimal avec Python 3.12) ;
+2. **installe elle-même `bash` et `curl`**. Le shell disponible dans une image n'est pas forcément bash, et `python:3.12-slim` n'a pas curl : on installe ce dont nos scripts ont besoin au lieu de le supposer ;
+3. installe `tzdata` et fixe `TZ=Europe/Paris`, pour que les journaux soient à l'heure de Paris ;
+4. copie uv, puis installe les bibliothèques avec `uv sync --frozen --no-dev`, exactement aux versions de `uv.lock`. Cette étape est placée avant la copie du code, pour que Docker la garde en cache tant que les dépendances ne changent pas ;
+5. copie `scripts/`, `src/` et `.streamlit/`, et lance `bash scripts/start.sh` au démarrage du conteneur.
+
+Tout le pipeline, y compris l'extraction en bash, tourne donc dans le conteneur : il ne dépend ni du shell ni des outils de la machine qui déploie.
+
+**Docker Compose** (`docker-compose.yml`) décrit le lancement dans un fichier lisible plutôt qu'une longue commande `docker run` : le port 8501 du conteneur est relié à celui de l'ordinateur, les dossiers `data/` et `logs/` sont partagés avec l'ordinateur (on peut donc ouvrir les données de chaque étape après coup), et le conteneur tourne avec l'utilisateur de l'ordinateur pour que les fichiers créés lui appartiennent.
+
+### 3.3 L'enchaînement des étapes : `scripts/start.sh`
+
+`start.sh` crée les dossiers de travail (`create_target.sh`), puis lance les étapes 1, 2 et 3 reliées par `&&` : chaque étape ne démarre que si la précédente a réussi.
+
+- Si tout réussit, il affiche « Données à jour. » et lance l'étape 4.
+- Si une étape échoue (réseau coupé, API indisponible) mais que des données préparées existent déjà, il affiche un avertissement et lance quand même l'interface avec les dernières données.
+- Si aucune donnée n'existe, il affiche une erreur et s'arrête.
+
+L'interface est lancée avec `exec` : elle remplace le script et reçoit directement le `Ctrl+C`.
+
+Tous les scripts commencent par `set -euo pipefail` : ils s'arrêtent à la première erreur, refusent les variables non définies et détectent l'échec d'une commande au milieu d'un `|`.
+
+### 3.4 Étape 1 : extraction (`scripts/data_getter.sh`)
+
+L'étape 1 télécharge l'état de toutes les bornes. C'est le module écrit entièrement en bash.
+
+**Entrée** : l'API Paris Data. **Sortie** : `data/raw/belib.csv`.
+
+1. Le script vérifie qu'il a reçu un argument, le chemin du fichier de sortie.
+2. Il télécharge l'export CSV de l'API avec `curl -sS --fail --max-time 60` dans un **fichier temporaire** (`mktemp`), supprimé automatiquement à la fin grâce à `trap ... EXIT`. `--fail` fait échouer curl si le serveur répond par une erreur, au lieu d'enregistrer la page d'erreur ; `--max-time 60` évite d'attendre indéfiniment.
+3. Il contrôle le contenu : la première ligne doit contenir la colonne `id_pdc`, et le fichier doit avoir plus d'une ligne (`wc -l`).
+4. Il lit la date du changement d'état le plus récent (`cut -d ';' -f 4 | sort | tail -1`), pour savoir de quand datent vraiment les données.
+5. Il remplace l'ancien fichier par le nouveau avec `mv`. Un téléchargement raté n'écrase donc jamais un bon fichier.
+
+Le CSV brut contient une ligne par point de recharge et 8 colonnes séparées par des `;` : `id_pdc`, `statut_pdc`, `url_description_pdc`, `last_updated`, `arrondissement`, `adresse_station`, `coordonneesxy`, `code_insee_commune`.
+
+### 3.5 Étape 2 : nettoyage (`scripts/clean.sh` → `src/clean.py`)
+
+L'étape 2 rend les données utilisables, sans rien calculer de nouveau.
+
+**Entrée** : `data/raw/belib.csv`. **Sortie** : `data/clean/bornes.csv`.
+
+`clean.sh` vérifie que le fichier brut existe, puis lance `clean.py`, qui :
+
+1. lit le CSV avec `pd.read_csv(..., sep=";")` ;
+2. supprime les doublons sur `id_pdc` (`drop_duplicates`) : un point de recharge ne doit apparaître qu'une fois ;
+3. sépare les coordonnées : `coordonneesxy` (`"48.839592, 2.3480084"`) devient deux colonnes numériques `lat` et `lon` (`str.split(",", expand=True)`, puis `pd.to_numeric(errors="coerce")`, qui met `NaN` à la place d'une valeur invalide) ;
+4. convertit `last_updated` de l'heure UTC à l'heure de Paris (`tz_convert("Europe/Paris")`) ;
+5. simplifie les statuts avec un dictionnaire (`map`) : Disponible, Occupée, En maintenance, et « Autre » pour tous les autres (Inconnu, Mise en service planifiée…) grâce à `fillna` ;
+6. écarte les points sans coordonnées (`dropna`), qu'on ne peut pas placer sur une carte ;
+7. écrit seulement les colonnes utiles.
+
+Exemple de journal : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) sans coordonnées` → `Écrit : 2027 points de recharge nettoyés`.
+
+### 3.6 Étape 3 : transformation (`scripts/transform.sh` → `src/transform.py`)
+
+L'étape 3 calcule exactement ce que l'interface va afficher.
+
+**Entrée** : `data/clean/bornes.csv`. **Sortie** : quatre fichiers dans `data/transformed/`.
+
+| Fichier | Contenu | Calcul | Utilisé pour |
+| --- | --- | --- | --- |
+| `repartition.csv` | nombre et part des bornes par statut | `value_counts`, puis `reindex` dans un ordre fixe (un statut absent vaut 0) | l'en-tête |
+| `bornes.csv` | une ligne par borne : position, adresse, statut | sélection de colonnes | la carte des bornes |
+| `stations.csv` | une ligne par station : bornes au total, libres, en maintenance | `groupby` sur l'adresse, puis `agg` (moyenne des coordonnées, `count`, `sum`) | la recherche des stations proches |
+| `arrondissements.csv` | une ligne par arrondissement : part de bornes libres, part en panne, score, rang | `groupby` sur l'arrondissement, puis calcul du score | la carte des arrondissements |
+
+Une **station** regroupe les bornes qui ont la même adresse : environ 400 stations pour 2 000 bornes. Les adresses sont aussi raccourcies pour l'affichage, avec une expression régulière qui retire le code postal (`"36 rue Claude Bernard 75005 PARIS"` → `"36 rue Claude Bernard"`).
+
+**Le score des arrondissements.** Pour chaque arrondissement, `part_libres` est la part de bornes disponibles et `part_pannes` la part de bornes en maintenance, en pourcentage. Le score vaut :
+
+```
+score = part_libres − part_pannes
+```
+
+Beaucoup de bornes libres et peu de pannes donnent un score élevé. Les arrondissements sont triés par score, et la colonne `rang` donne leur place (1 = le meilleur).
+
+**Paris centre.** Depuis 2020, la Ville regroupe les 1er, 2e, 3e et 4e arrondissements en un seul secteur, et les données Belib' les notent « Paris centre ». La fonction `zone_arrondissement` lit le numéro de l'arrondissement (`"05e Arrondissement"` → 5) ou repère « centre » (→ zone 0). Il y a donc 17 zones : « Centre » et les 5e à 20e.
+
+`repartition.csv` est écrit en dernier : l'interface utilise sa date comme « heure des données », il n'est donc mis à jour que si tous les autres fichiers ont bien été écrits.
+
+### 3.7 Étape 4 : affichage (`scripts/app.sh` → `src/app.py` et `src/geo.py`)
+
+L'étape 4 affiche les données dans une page web.
+
+**Entrée** : `data/transformed/`. **Sortie** : la page http://localhost:8501.
+
+`app.sh` vérifie que les données transformées existent, puis lance `streamlit run src/app.py` sur le port 8501, avec l'adresse `0.0.0.0` pour que le navigateur de l'ordinateur puisse atteindre le serveur qui tourne dans le conteneur.
+
+**Streamlit** réexécute tout `app.py` de haut en bas à chaque action de l'utilisateur. Pour ne pas relire les fichiers à chaque fois, la fonction `charger` est mise en cache (`@st.cache_data`) ; la date du fichier fait partie de la clé du cache, donc des données régénérées sont relues. Ce qui doit être gardé d'une exécution à l'autre (l'adresse choisie, la station zoomée) est rangé dans `st.session_state`.
+
+La page a quatre parties, notées A à D dans `app.py` : l'en-tête, la recherche, la carte des bornes et la carte des arrondissements.
+
+**`geo.py`** regroupe les calculs géographiques, pour pouvoir les tester sans lancer l'interface :
+
+- `suggestions_adresses` interroge l'API de géocodage de l'IGN à partir de 3 caractères et renvoie jusqu'à 5 adresses, celles de Paris en premier ;
+- `distance_km` calcule la distance à vol d'oiseau avec la **formule de haversine**, qui tient compte de la courbure de la Terre, pour toutes les stations à la fois (numpy) ;
+- `stations_proches` garde les stations qui ont au moins une borne libre et renvoie les 3 plus proches ;
+- `minutes_a_pied` estime le temps de marche à 5 km/h.
+
+**L'arrondissement de la personne** est lu uniquement dans le code postal parisien de l'adresse (75001 à 75020, ou 75116), jamais dans le numéro de rue. Avec la géolocalisation, qui ne donne pas de code postal, c'est celui de la station la plus proche si elle est à moins de 2 km. Une adresse hors de Paris n'a donc pas d'arrondissement.
+
+**La carte des arrondissements** est dessinée en SVG par `app.py`. Les contours viennent de `src/carte_paris.json`, un petit fichier fixe versionné avec le code : rien de plus n'est téléchargé au lancement. La couleur de chaque zone dépend de l'écart de son score à la moyenne de Paris.
+
+**Robustesse.** Si l'API d'adresses ne répond pas, l'application n'affiche pas de suggestions mais ne plante pas. Les adresses affichées passent par `html.escape` avant d'être insérées dans la page.
+
+### 3.8 Journaux et test automatique
+
+Chaque étape écrit ses messages, horodatés, à l'écran et dans son propre fichier : `logs/data_getter.log`, `logs/clean.log`, `logs/transform.log` et `logs/app.log`.
+
+À chaque `git push` sur `main` ou `develop`, **GitHub Actions** (`.github/workflows/deploiement-ubuntu.yml`) prend une machine Ubuntu neuve et lance l'application des deux façons : avec Docker (`bash launch.sh`) et sans Docker (`uv run`). Le test vérifie que l'interface répond et que chaque étape a produit ses fichiers. Le résultat est visible dans l'onglet *Actions* du dépôt.
+
+### 3.9 Nos choix et leurs limites
+
+**Les données sont récupérées à chaque lancement, pas en continu.** Nous avions d'abord mis en place une mise à jour automatique toutes les 5 minutes pendant que l'application tournait. Nous l'avons retirée : elle demandait une boucle en arrière-plan, un arrêt propre de cette boucle et une écriture des fichiers en deux temps, pour un usage où l'on ouvre l'application, on cherche une borne, puis on la ferme. L'en-tête indique toujours de quand datent les données.
+
+**Pas d'historique.** L'API ne donne que l'état actuel des bornes. Construire un historique, par exemple pour trouver le meilleur moment de la journée pour se brancher, demanderait de collecter les données en continu sur une machine allumée en permanence, et de les stocker. Nous avons préféré une application complète et fiable sur l'état actuel, qui répond à la question qu'on se pose vraiment : où se brancher maintenant ?
+
+**Docker pour déployer, uv pour développer.** La personne qui déploie n'a besoin que de Docker et d'une commande ; nous développons sans Docker, avec `uv run`. Comme uv fixe les versions exactes dans `uv.lock`, l'image et nos machines ont le même environnement.
+
+**Ce que nous avons remarqué sur les données :**
+
+- l'API ne renvoie pas toujours la version la plus récente : trois collectes à 10 secondes d'intervalle ont donné un dernier changement d'état à 13:14:48, puis 13:10:46, puis 13:16:09. Les données peuvent donc avoir quelques minutes de retard, ce qui reste correct pour trouver une borne ;
+- `last_updated` n'est pas l'heure de la collecte, mais celle du dernier changement d'état de la borne ;
+- environ 4 % des points de recharge (86 sur 2 113 lors de nos derniers lancements) n'ont pas de coordonnées. Lors d'un premier test, la plupart étaient des bornes en « Mise en service planifiée », pas encore installées.
+
+---
+
+## 4. Utiliser l'application
+
+**1. Regarder l'état du réseau.** En haut de la page, une phrase donne la part de bornes libres dans tout Paris, et une barre colorée montre la répartition des statuts : vert pour Disponible, orange pour Occupée, rouge pour En maintenance, gris pour Autre. Le badge indique l'heure des données : « Belib' en direct » si elles ont moins de 15 minutes, sinon leur âge en rouge (il suffit alors de relancer `bash launch.sh`).
+
+**2. Indiquer son point de départ.** Dans le champ « Où veux-tu te brancher ? », taper une adresse, par exemple *10 rue de Rivoli*, puis la choisir dans la liste qui apparaît. On peut aussi cliquer sur **« Me localiser »** et autoriser le navigateur à partager sa position.
+
+**3. Lire les 3 stations conseillées.** L'application affiche les 3 stations les plus proches qui ont au moins une borne libre, de la plus proche à la plus éloignée. Pour chacune : l'adresse, une jauge (une case verte par borne libre, une case grise par borne prise), « 3 libres sur 6 », la distance et le temps à pied. Le bouton **« Voir sur la carte »** zoome sur la station.
+
+En dessous, un encadré fait le bilan de l'arrondissement de la personne : nombre de bornes libres, comparaison avec la moyenne de Paris et nombre de bornes en panne. Si l'adresse est hors de Paris, l'application le signale et n'affiche pas cet encadré.
+
+![Recherche d'une adresse et stations conseillées](docs/recherche.png)
+
+**4. Explorer la carte des bornes.** Chaque point est une borne, colorée selon son statut. Après une recherche, la carte zoome sur le quartier : le point bleu est le point de départ, les gros points jaunes sont les 3 stations conseillées. Survoler un point affiche son adresse et son statut. L'interrupteur **« Montrer seulement les bornes libres »** masque les autres.
+
+**5. Choisir un arrondissement.** La dernière partie montre une carte de Paris : chaque arrondissement est coloré du rose (à éviter) au vert (idéal), avec la part de bornes libres et le nombre de bornes en panne. Le contour noir désigne le meilleur arrondissement du moment ; après une recherche, le contour bleu marque celui de la personne. La phrase au-dessus de la carte résume : le meilleur arrondissement et les 3 à éviter.
+
+![Carte des arrondissements](docs/arrondissements.png)
+
+Le pied de page renvoie vers les sources : Paris Data (Belib' temps réel) et la Géoplateforme de l'IGN (adresses).
