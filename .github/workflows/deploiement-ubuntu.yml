@@ -34,7 +34,7 @@ jobs:
           ls -l data/raw data/clean data/transformed logs
           test -s data/raw/belib.csv
           test -s data/clean/bornes.csv
-          for f in repartition bornes stations pannes; do test -s "data/transformed/$f.csv"; done
+          for f in repartition bornes stations arrondissements; do test -s "data/transformed/$f.csv"; done
           cat data/transformed/repartition.csv
 
       - name: Afficher le journal du lancement

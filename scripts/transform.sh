@@ -1,7 +1,7 @@
 #!/bin/bash
 # transform.sh — Étape 3 du pipeline : transforme les données nettoyées (src/transform.py, pandas).
 # Usage : bash scripts/transform.sh   (en développement : uv run bash scripts/transform.sh)
-# Entrée : data/clean/bornes.csv  →  Sortie : data/transformed/ (repartition, bornes, stations, pannes)
+# Entrée : data/clean/bornes.csv  →  Sortie : data/transformed/ (repartition, bornes, stations, arrondissements)
 
 set -euo pipefail
 
