@@ -70,7 +70,7 @@ La même commande marche sur macOS, Linux et Windows (Git Bash), depuis le dossi
 bash launch.sh
 ```
 
-`launch.sh` vérifie que Docker est prêt, construit l'image (1 à 3 minutes la première fois, quelques secondes ensuite), puis démarre le conteneur, qui enchaîne tout le pipeline : récupération, nettoyage, transformation, interface. Il n'y a pas besoin de `uv sync`, puisque l'image installe elle-même les bibliothèques avec uv (voir §3.2). Quand l'application est prête, le terminal affiche :
+`launch.sh` lance d'abord `install.sh`, qui vérifie que Docker est prêt et construit l'image (1 à 3 minutes la première fois, quelques secondes ensuite), puis démarre le conteneur, qui enchaîne tout le pipeline : récupération, nettoyage, transformation, interface. Il n'y a pas besoin de `uv sync`, puisque l'image installe elle-même les bibliothèques avec uv (voir §3.2). Quand l'application est prête, le terminal affiche :
 
 ```
 [launch] Watt's Up Paris est prête : http://localhost:8501 (Ctrl+C pour arrêter)
