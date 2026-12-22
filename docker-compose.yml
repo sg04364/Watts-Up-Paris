@@ -1,5 +1,5 @@
-# docker-compose.yml — Comment lancer l'image de Watt's Up Paris (le contenu de l'image est dans le Dockerfile).
-# Utilisé par launch.sh ; on peut aussi lancer directement : docker compose up --build
+# Comment lancer l'image de Watt's Up Paris (le contenu de l'image est dans le Dockerfile).
+# Utilisé par launch.sh, qui fournit HOST_UID et HOST_GID.
 services:
   watts-up-paris:
     build: .                 # construit l'image à partir du Dockerfile du projet

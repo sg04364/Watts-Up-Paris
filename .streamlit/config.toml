@@ -1,4 +1,4 @@
-# Thème Streamlit de « Watt's Up Paris » (complété par src/style.css)
+# Thème Streamlit de « Watt's Up Paris » (complété par 04_interface/style.css)
 [theme]
 base = "light"
 primaryColor = "#22A55B"

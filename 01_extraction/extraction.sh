@@ -1,19 +1,14 @@
 #!/bin/bash
-# data_getter.sh — Étape 1 du pipeline : télécharge l'état temps réel des bornes Belib'.
-# Usage   : bash scripts/data_getter.sh <chemin_du_fichier_csv>
-# Exemple : bash scripts/data_getter.sh data/raw/belib.csv
+# Étape 1 du pipeline : télécharge l'état temps réel des bornes Belib'.
+# Usage   : bash 01_extraction/extraction.sh <chemin_du_fichier_csv>
+# Exemple : bash 01_extraction/extraction.sh data/raw/belib.csv
 
 set -euo pipefail
 
 API_URL="https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/exports/csv"
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-LOG_FILE="$ROOT_DIR/logs/data_getter.log"
-
-# Écrit un message horodaté à l'écran ET dans le fichier de log
-log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [data_getter] $1" | tee -a "$LOG_FILE"
-}
+NOM_ETAPE="extraction"
+source "$(dirname "$0")/../00_lancement/commun.sh"
 
 # 1. Vérifier qu'on a bien reçu un argument
 if [ $# -ne 1 ]; then
@@ -21,7 +16,7 @@ if [ $# -ne 1 ]; then
     exit 1
 fi
 OUTPUT_PATH=$1
-mkdir -p "$(dirname "$OUTPUT_PATH")" "$(dirname "$LOG_FILE")"
+mkdir -p "$(dirname "$OUTPUT_PATH")"
 
 # 2. Télécharger dans un fichier temporaire (supprimé automatiquement à la fin)
 TMP_FILE=$(mktemp "${OUTPUT_PATH}.tmp.XXXXXX")
@@ -45,10 +40,11 @@ if [ "$nb_lignes" -le 1 ]; then
     exit 1
 fi
 
-# Fraîcheur des données : date du changement d'état le plus récent (colonne 4 = last_updated)
+# 4. Fraîcheur des données : date du changement d'état le plus récent (colonne 4 = last_updated)
 derniere_maj=$(tail -n +2 "$TMP_FILE" | cut -d ';' -f 4 | sort | tail -1)
 
-# 4. Tout est bon : on remplace l'ancien fichier par le nouveau
+# 5. Tout est bon : on remplace l'ancien fichier par le nouveau
+#    (chmod 644 : mktemp crée le fichier lisible par son seul propriétaire)
 mv "$TMP_FILE" "$OUTPUT_PATH"
 chmod 644 "$OUTPUT_PATH"
 log "OK : $((nb_lignes - 1)) lignes enregistrées dans $OUTPUT_PATH (dernier changement d'état : $derniere_maj)"

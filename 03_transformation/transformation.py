@@ -1,6 +1,6 @@
-"""transform.py — Étape 3 du pipeline : transforme les données nettoyées en données prêtes à afficher.
+"""Étape 3 du pipeline : transforme les données nettoyées en données prêtes à afficher.
 
-Usage : python src/transform.py <csv_nettoyé> <dossier_sortie>
+Usage : python 03_transformation/transformation.py <csv_nettoyé> <dossier_sortie>
 
 Produit dans <dossier_sortie> :
   - repartition.csv : nombre et part des bornes par statut (en-tête de l'appli)
@@ -44,7 +44,7 @@ def zone_arrondissement(arrondissement: str) -> int | None:
 
 def main() -> None:
     if len(sys.argv) != 3:
-        print("Usage : python src/transform.py <csv_nettoyé> <dossier_sortie>", file=sys.stderr)
+        print("Usage : python 03_transformation/transformation.py <csv_nettoyé> <dossier_sortie>", file=sys.stderr)
         sys.exit(1)
 
     entree, sortie = Path(sys.argv[1]), Path(sys.argv[2])
@@ -94,10 +94,10 @@ def main() -> None:
     arrondissements["arr"] = arrondissements["zone"].map(lambda z: "Centre" if z == 0 else f"{z}e")
     arrondissements["part_libres"] = (100 * arrondissements["nb_disponibles"] / arrondissements["nb_bornes"]).round(1)
     arrondissements["part_pannes"] = (100 * arrondissements["nb_maintenance"] / arrondissements["nb_bornes"]).round(1)
-    # Score : beaucoup de bornes libres ET peu de pannes = bon arrondissement pour se brancher
+    # Score : beaucoup de bornes libres et peu de pannes = bon arrondissement pour se brancher.
+    # Le fichier est trié du meilleur au moins bon : l'appli prend la première ligne comme « meilleur ».
     arrondissements["score"] = (arrondissements["part_libres"] - arrondissements["part_pannes"]).round(1)
     arrondissements = arrondissements.sort_values(["score", "nb_bornes"], ascending=[False, False])
-    arrondissements["rang"] = range(1, len(arrondissements) + 1)
 
     # 4. Écriture (repartition.csv en dernier : sa date indique dans l'appli de quand datent les données)
     bornes[["lat", "lon", "adresse_station", "statut"]].to_csv(sortie / "bornes.csv", index=False)

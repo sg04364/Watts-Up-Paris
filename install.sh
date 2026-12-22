@@ -1,5 +1,5 @@
 #!/bin/bash
-# install.sh — Déploiement : vérifie que Docker est prêt, puis construit l'image de l'appli (docker compose build).
+# Déploiement : vérifie que Docker est prêt, puis construit l'image de l'appli (docker compose build).
 # Usage : bash install.sh   (launch.sh l'appelle automatiquement : pas besoin de le lancer à la main)
 # Seul prérequis sur la machine : Docker (avec Compose, inclus dans Docker Desktop).
 # Python, bash, curl... sont installés DANS l'image (voir le Dockerfile).

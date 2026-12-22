@@ -1,5 +1,5 @@
 #!/bin/bash
-# launch.sh — Lance Watt's Up Paris en une commande : bash launch.sh   (Ctrl+C pour arrêter)
+# Lance Watt's Up Paris en une commande : bash launch.sh   (Ctrl+C pour arrêter)
 # Construit l'image si besoin, puis lance le conteneur (docker compose), qui enchaîne tout le pipeline
 # (récupération → nettoyage → transformation → interface), et ouvre l'appli dans le navigateur.
 # Autre port si le 8501 est déjà pris :  PORT=8600 bash launch.sh

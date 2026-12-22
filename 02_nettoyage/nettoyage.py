@@ -1,6 +1,6 @@
-"""clean.py — Étape 2 du pipeline : nettoie le CSV brut Belib'.
+"""Étape 2 du pipeline : nettoie le CSV brut Belib'.
 
-Usage : python src/clean.py <csv_brut> <csv_nettoyé>
+Usage : python 02_nettoyage/nettoyage.py <csv_brut> <csv_nettoyé>
 
 Nettoyer, c'est rendre les données utilisables sans rien calculer de nouveau :
 une ligne par point de recharge, des colonnes au bon format, les lignes inutilisables écartées.
@@ -24,7 +24,7 @@ COLONNES = ["id_pdc", "statut", "statut_pdc", "last_updated", "arrondissement", 
 
 def main() -> None:
     if len(sys.argv) != 3:
-        print("Usage : python src/clean.py <csv_brut> <csv_nettoyé>", file=sys.stderr)
+        print("Usage : python 02_nettoyage/nettoyage.py <csv_brut> <csv_nettoyé>", file=sys.stderr)
         sys.exit(1)
 
     entree, sortie = Path(sys.argv[1]), Path(sys.argv[2])
@@ -56,6 +56,7 @@ def main() -> None:
     if len(df) < avant:
         print(f"Écarté : {avant - len(df)} point(s) sans coordonnées")
 
+    # 6. On ne garde que les colonnes utiles (identifiant, statuts, date, arrondissement, adresse, coordonnées)
     df[COLONNES].to_csv(sortie, index=False)
     print(f"Écrit : {len(df)} points de recharge nettoyés dans {sortie}")
 
