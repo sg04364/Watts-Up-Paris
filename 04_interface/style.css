@@ -1,4 +1,4 @@
-/* style.css — Identité visuelle de « Watt's Up Paris », injectée par app.py.
+/* Identité visuelle de « Watt's Up Paris », injectée par app.py.
    Style : fond crème, contours noirs épais, ombres décalées, accent jaune électrique. */
 
    @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap');
@@ -175,12 +175,6 @@
    .pl-reconnue { margin: 0.8rem 0 0 !important; font-weight: 500; }
    
    /* ---------- Cartes des 3 stations ---------- */
-   .pl-cartes {
-     display: grid;
-     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-     gap: 1.2rem;
-     margin: 1rem 0 0.3rem;
-   }
    .pl-carte {
      background: white;
      border: var(--trait);
@@ -285,7 +279,6 @@
    }
    .pl-quartier .pl-arr { margin-right: 0.4rem; }
    .pl-rouge { color: #EF4444; }
-   .pl-arr-val b { font-size: 1.1rem; margin-right: 0.3rem; }
 
    /* ---------- Pied de page ---------- */
    .pl-pied {

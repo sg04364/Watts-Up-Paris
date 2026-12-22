@@ -55,7 +55,7 @@ jobs:
           uv sync --locked
 
       - name: Lancer le pipeline
-        run: nohup uv run bash scripts/start.sh > lancement.log 2>&1 &
+        run: nohup uv run bash 00_lancement/start.sh > lancement.log 2>&1 &
 
       - name: Attendre que l'interface réponde
         run: |

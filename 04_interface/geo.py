@@ -1,6 +1,6 @@
-"""geo.py — Fonctions géographiques de l'appli : suggérer des adresses et trouver les stations les plus proches.
+"""Fonctions géographiques de l'appli : suggérer des adresses et trouver les stations les plus proches.
 
-Séparé de app.py pour que la logique soit testable sans lancer l'interface.
+Séparé de app.py pour que celui-ci ne s'occupe que de l'affichage.
 """
 
 import numpy as np

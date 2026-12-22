@@ -14,7 +14,7 @@ dependencies = [
     "streamlit-searchbox==0.1.24",
 ]
 
-# Le projet est une appli (des scripts dans src/), pas une bibliothèque à installer :
+# Le projet est une appli (un pipeline en 4 étapes, dossiers 01_ à 04_), pas une bibliothèque à installer :
 # uv gère seulement l'environnement et les dépendances.
 [tool.uv]
 package = false
