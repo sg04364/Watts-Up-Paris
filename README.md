@@ -19,7 +19,7 @@ git clone https://github.com/sg04364/Watts-Up-Paris.git && cd Watts-Up-Paris && 
 
 ## 1. Ce que fait l'application
 
-Paris compte environ 2 000 points de recharge publics **Belib'** pour les voitures électriques, mais avant d'arriver devant une borne, on ne sait pas si elle est libre, occupée ou en panne. Watt's Up Paris récupère l'état de toutes les bornes sur l'open data de la Ville de Paris, le nettoie, le transforme, puis l'affiche dans une page web qui répond aux questions que se pose un conducteur.
+Paris compte environ 2 000 points de recharge publics Belib' pour les voitures électriques, mais avant d'arriver devant une borne, on ne sait pas si elle est libre, occupée ou en panne. Watt's Up Paris récupère l'état de toutes les bornes sur l'open data de la Ville de Paris, le nettoie, le transforme, puis l'affiche dans une page web qui répond aux questions que se pose un conducteur.
 
 <img src="docs/questions.svg" alt="Les 4 questions du conducteur : est-ce que le réseau est saturé ? où me brancher près de chez moi ? mon quartier est-il bien servi ? dans quel arrondissement aller ?" width="100%">
 
@@ -40,12 +40,12 @@ Dans les deux cas, il faut une connexion internet au lancement, pour télécharg
 
 | | macOS | Linux (Ubuntu) | Windows 10 / 11 |
 | --- | --- | --- | --- |
-| **Git** | déjà installé (sinon `xcode-select --install`) | `sudo apt install git` | [Git for Windows](https://git-scm.com/download/win), qui fournit aussi **Git Bash**, bash et curl |
+| **Git** | déjà installé (sinon `xcode-select --install`) | `sudo apt install git` | [Git for Windows](https://git-scm.com/download/win), qui fournit aussi Git Bash, bash et curl |
 | **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd), sauf variante PowerShell du §2.4 |
 | **Docker** (lancement avec Docker) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
 | **uv** (seulement pour le lancement sans Docker) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | dans PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
 
-Avec Docker, il suffit d'avoir **Git et Docker** : Python, uv, les bibliothèques, bash et curl sont installés **dans l'image**, pas sur l'ordinateur. uv n'est à installer sur l'ordinateur que pour lancer l'application sans Docker (§2.4) ; il télécharge alors lui-même Python 3.12 s'il n'est pas installé.
+Avec Docker, il suffit d'avoir Git et Docker : Python, uv, les bibliothèques, bash et curl sont installés dans l'image, pas sur l'ordinateur. Sans Docker, uv télécharge lui-même Python 3.12 s'il n'est pas installé.
 
 Docker doit être démarré avant le lancement : ouvrir Docker Desktop et attendre qu'il indique *running* (sur Linux, le service démarre tout seul). Après l'installation de uv, il faut fermer et rouvrir le terminal pour que la commande `uv` soit reconnue.
 
@@ -58,9 +58,7 @@ git clone https://github.com/sg04364/Watts-Up-Paris.git
 cd Watts-Up-Paris
 ```
 
-Toutes les commandes qui suivent se lancent **depuis ce dossier**. Sur Windows, on peut aussi faire un clic droit dans le dossier `Watts-Up-Paris`, puis *Open Git Bash here*.
-
-Il vaut mieux récupérer le projet avec `git clone` plutôt qu'en zip, parce que Git garde les scripts au format Linux (voir `.gitattributes`) et conserve les fichiers cachés (`.streamlit/`, `.python-version`).
+Toutes les commandes qui suivent se lancent depuis ce dossier. Sur Windows, on peut aussi faire un clic droit dans le dossier `Watts-Up-Paris`, puis *Open Git Bash here*. Il vaut mieux utiliser `git clone` qu'un zip, qui peut perdre les fichiers cachés et les fins de ligne Linux des scripts.
 
 ### 2.3 Avec Docker (recommandé)
 
@@ -95,7 +93,7 @@ uv sync                          # une fois, puis après chaque changement de d�
 uv run bash 00_lancement/start.sh   # tout le pipeline, puis l'interface sur http://localhost:8501
 ```
 
-`uv run` place l'environnement `.venv/` en tête du `PATH` : les commandes `python` et `streamlit` des scripts utilisent donc les bonnes versions. Le navigateur ne s'ouvre pas tout seul : ouvrir http://localhost:8501 quand le terminal affiche `Démarrage de l'interface`. Arrêter avec `Ctrl+C`.
+Le navigateur ne s'ouvre pas tout seul : ouvrir http://localhost:8501 quand le terminal affiche `Démarrage de l'interface`. Arrêter avec `Ctrl+C`.
 
 On peut aussi lancer une seule étape, par exemple pour la tester :
 
@@ -137,11 +135,11 @@ Il faut bien écrire `curl.exe` (et non `curl`, qui dans PowerShell désigne une
 
 ### 3.1 Vue d'ensemble
 
-Le code suit le schéma vu en cours : un **pipeline** dont chaque étape est un module séparé, lancé par son propre script bash, qui lit le résultat de l'étape précédente dans un dossier et écrit le sien dans le suivant.
+Le code suit le schéma vu en cours : un pipeline dont chaque étape est un module séparé, lancé par son propre script bash, qui lit le résultat de l'étape précédente dans un dossier et écrit le sien dans le suivant.
 
 <img src="docs/schema_pipeline.svg" alt="Le pipeline de Watt's Up Paris" width="100%">
 
-C'est un pipeline de type ETL (*Extract, Transform, Load*), où l'étape 1 extrait les données, les étapes 2 et 3 les transforment et l'étape 4 les met à disposition. Ce découpage permet de lancer, tester et corriger chaque étape seule, et de garder les fichiers intermédiaires pour vérifier ce qu'une étape a produit. L'interface ne fait presque aucun calcul : elle affiche des fichiers déjà prêts.
+On peut ainsi lancer chaque étape seule et ouvrir les fichiers intermédiaires pour vérifier ce qu'elle a produit. L'interface ne fait presque aucun calcul, elle affiche des fichiers déjà prêts.
 
 Le code est rangé comme le pipeline : un dossier par étape, numéroté de `01_` à `04_`, qui contient le script bash qui lance l'étape et, pour les étapes 2 à 4, son code Python. Le dossier `00_lancement/` contient ce qui fait tourner le pipeline, et `start.sh` enchaîne les quatre étapes. Au lancement avec Docker, `launch.sh` construit l'image puis démarre un conteneur qui exécute `start.sh`.
 
@@ -201,11 +199,11 @@ Watts-Up-Paris/
 
 Ces deux scripts sont les seuls qui tournent sur la machine de la personne qui déploie, et ils ne contiennent que des commandes Docker.
 
-**`install.sh`** vérifie que Docker est installé (`command -v docker`), démarré (`docker info`) et que Compose est disponible (`docker compose version`). Sinon, il affiche un message clair et s'arrête. Il construit ensuite l'image avec `docker compose build`.
+**`install.sh`** vérifie que Docker est installé (`command -v docker`), démarré (`docker info`) et que Compose est disponible (`docker compose version`). Sinon, il affiche ce qui manque et s'arrête. Il construit ensuite l'image avec `docker compose build`.
 
 **`launch.sh`** appelle `install.sh`, crée les dossiers `data/` et `logs/`, puis lance le conteneur avec `docker compose up`. En parallèle, une petite fonction attend que l'interface réponde (`curl` sur `/_stcore/health`, l'adresse de contrôle de Streamlit) et ouvre le navigateur (`open` sur Mac, `xdg-open` sur Linux, `start` sur Windows). À l'arrêt (`Ctrl+C`), `docker compose down` supprime le conteneur.
 
-**L'image** (`Dockerfile`). Une image est un modèle figé qui contient un système et tout ce qu'il faut pour faire tourner l'application ; un conteneur est une exécution de cette image. La nôtre :
+**L'image** (`Dockerfile`) :
 
 1. part de l'image officielle `python:3.12-slim-trixie` (un Debian 13 minimal avec Python 3.12) ;
 2. installe elle-même `bash` et `curl`. Le shell disponible dans une image n'est pas forcément bash, et `python:3.12-slim` n'a pas curl : on installe ce dont nos scripts ont besoin au lieu de le supposer ;
@@ -215,7 +213,7 @@ Ces deux scripts sont les seuls qui tournent sur la machine de la personne qui d
 
 Tout le pipeline, y compris l'extraction en bash, tourne donc dans le conteneur : il ne dépend ni du shell ni des outils de la machine qui déploie.
 
-**Docker Compose** (`docker-compose.yml`) décrit le lancement dans un fichier lisible plutôt qu'une longue commande `docker run` : le port 8501 du conteneur est relié à celui de l'ordinateur, les dossiers `data/` et `logs/` sont partagés avec l'ordinateur (on peut donc ouvrir les données de chaque étape après coup), et le conteneur tourne avec l'utilisateur de l'ordinateur pour que les fichiers créés lui appartiennent.
+**Docker Compose** (`docker-compose.yml`) décrit le lancement dans un fichier plutôt que dans une longue commande `docker run` : le port 8501 du conteneur est relié à celui de l'ordinateur, les dossiers `data/` et `logs/` sont partagés avec l'ordinateur (on peut donc ouvrir les données de chaque étape après coup), et le conteneur tourne avec l'utilisateur de l'ordinateur pour que les fichiers créés lui appartiennent.
 
 ### 3.3 L'enchaînement des étapes : `00_lancement/start.sh`
 
@@ -229,7 +227,7 @@ L'interface est lancée avec `exec` : elle remplace le script et reçoit directe
 
 Chaque étape écrit ses messages, horodatés, à l'écran et dans son propre journal : `logs/extraction.log`, `logs/nettoyage.log`, `logs/transformation.log` et `logs/interface.log`.
 
-Les données sont récupérées **une seule fois, au lancement**. Nous avions d'abord prévu une mise à jour toutes les 5 minutes pendant que l'application tourne, puis nous l'avons retirée, parce qu'elle compliquait beaucoup le code pour un usage où l'on ouvre l'application, on cherche une borne, puis on la ferme. Il n'y a pas non plus d'**historique** : l'API ne donne que l'état actuel, et en garder une trace demanderait de collecter en continu sur une machine allumée en permanence. Ces choix sont détaillés dans le rapport.
+Les données sont récupérées une seule fois, au lancement. Nous avions d'abord prévu une mise à jour toutes les 5 minutes pendant que l'application tourne, puis nous l'avons retirée, parce qu'elle compliquait beaucoup le code pour un usage où l'on ouvre l'application, on cherche une borne, puis on la ferme. Il n'y a pas non plus d'historique : l'API ne donne que l'état actuel, et en garder une trace demanderait de collecter en continu sur une machine allumée en permanence. Ces choix sont détaillés dans le rapport.
 
 Les scripts lancés commencent tous par `set -euo pipefail`, ce qui veut dire qu'ils s'arrêtent à la première erreur, refusent les variables non définies et détectent l'échec d'une commande au milieu d'un `|`.
 
@@ -240,7 +238,7 @@ L'étape 1 télécharge l'état de toutes les bornes. C'est le module écrit ent
 **Entrée** : l'API Paris Data. **Sortie** : `data/raw/belib.csv`.
 
 1. Le script vérifie qu'il a reçu un argument, le chemin du fichier de sortie.
-2. Il télécharge l'export CSV de l'API avec `curl -sS --fail --max-time 60` dans un **fichier temporaire** (`mktemp`), supprimé automatiquement à la fin grâce à `trap ... EXIT`. `--fail` fait échouer curl si le serveur répond par une erreur, au lieu d'enregistrer la page d'erreur ; `--max-time 60` évite d'attendre indéfiniment.
+2. Il télécharge l'export CSV de l'API avec `curl -sS --fail --max-time 60` dans un fichier temporaire (`mktemp`), supprimé automatiquement à la fin grâce à `trap ... EXIT`. `--fail` fait échouer curl si le serveur répond par une erreur, au lieu d'enregistrer la page d'erreur ; `--max-time 60` évite d'attendre indéfiniment.
 3. Il contrôle le contenu : la première ligne doit contenir la colonne `id_pdc`, et le fichier doit avoir plus d'une ligne (`wc -l`).
 4. Il lit la date du changement d'état le plus récent (`cut -d ';' -f 4 | sort | tail -1`), pour savoir de quand datent vraiment les données.
 5. Il remplace l'ancien fichier par le nouveau avec `mv`. Un téléchargement raté n'écrase donc jamais un bon fichier.
@@ -261,7 +259,7 @@ L'étape 2 rend les données utilisables, sans rien calculer de nouveau.
 2. sépare les coordonnées : `coordonneesxy` (`"48.839592, 2.3480084"`) devient deux colonnes numériques `lat` et `lon` (`str.split(",", expand=True)`, puis `pd.to_numeric(errors="coerce")`, qui met `NaN` à la place d'une valeur invalide) ;
 3. convertit `last_updated` de l'heure UTC à l'heure de Paris (`tz_convert("Europe/Paris")`) ;
 4. simplifie les statuts avec un dictionnaire (`map`) : Disponible, Occupée, En maintenance, et « Autre » pour tous les autres (Inconnu, Mise en service planifiée…) grâce à `fillna` ;
-5. écarte les points sans coordonnées (`dropna`), qu'on ne peut pas placer sur une carte : environ 4 % des points, surtout des bornes en « Mise en service planifiée », pas encore installées ;
+5. écarte les points sans coordonnées (`dropna`), qu'on ne peut pas placer sur une carte : quelques dizaines de points selon les jours, surtout des bornes en « Mise en service planifiée », pas encore installées ;
 6. ne garde que les colonnes utiles : identifiant, statuts, date, arrondissement, adresse et coordonnées.
 
 Exemple de journal : `Lu : 2113 points de recharge` → `Écarté : 86 point(s) sans coordonnées` → `Écrit : 2027 points de recharge nettoyés`.
@@ -306,11 +304,11 @@ La page a quatre parties, et chacune a son fichier : `entete.py` (A), `recherche
 `geo.py` regroupe les calculs géographiques, pour que les fichiers de la page ne s'occupent que de l'affichage :
 
 - `suggestions_adresses` interroge l'API de géocodage de l'IGN à partir de 3 caractères et renvoie jusqu'à 5 adresses, celles de Paris en premier ;
-- `distance_km` calcule la distance à vol d'oiseau avec la **formule de haversine**, qui tient compte de la courbure de la Terre, pour toutes les stations à la fois (numpy) ;
+- `distance_km` calcule la distance à vol d'oiseau avec la formule de haversine, qui tient compte de la courbure de la Terre, pour toutes les stations à la fois (numpy) ;
 - `stations_proches` garde les stations qui ont au moins une borne libre et renvoie les 3 plus proches ;
 - `minutes_a_pied` estime le temps de marche à 5 km/h.
 
-L'arrondissement de la personne est lu uniquement dans le code postal parisien de l'adresse (75001 à 75020, ou 75116), jamais dans le numéro de rue. Avec la géolocalisation, qui ne donne pas de code postal, c'est celui de la station la plus proche si elle est à moins de 2 km. Une adresse hors de Paris n'a donc pas d'arrondissement.
+L'arrondissement de l'utilisateur est lu uniquement dans le code postal parisien de l'adresse (75001 à 75020, ou 75116), jamais dans le numéro de rue. Avec la géolocalisation, qui ne donne pas de code postal, c'est celui de la station la plus proche si elle est à moins de 2 km. Une adresse hors de Paris n'a donc pas d'arrondissement.
 
 La carte des arrondissements est dessinée en SVG par `carte_arrondissements.py`. Les contours viennent de `carte_paris.json`, un petit fichier fixe versionné avec le code : rien de plus n'est téléchargé au lancement. La couleur de chaque zone dépend de l'écart de son score à la moyenne de Paris.
 
@@ -322,17 +320,17 @@ La carte des arrondissements est dessinée en SVG par `carte_arrondissements.py`
 
 ![L'en-tête de l'application](docs/accueil.png)
 
-**2. Indiquer son point de départ.** Dans le champ « Où veux-tu te brancher ? », taper une adresse, par exemple *rue de Campo-Formio*, puis la choisir dans la liste qui apparaît. On peut aussi cliquer sur **« Me localiser »** et autoriser le navigateur à partager sa position.
+**2. Indiquer son point de départ.** Dans le champ « Où veux-tu te brancher ? », taper une adresse, par exemple *rue de Campo-Formio*, puis la choisir dans la liste qui apparaît. On peut aussi cliquer sur « Me localiser » et autoriser le navigateur à partager sa position.
 
-**3. Lire les 3 stations conseillées.** L'application affiche les 3 stations les plus proches qui ont au moins une borne libre, de la plus proche à la plus éloignée. Pour chacune : l'adresse, une jauge (une case verte par borne libre, une case grise par borne prise), « 3 libres sur 6 », la distance et le temps à pied. Le bouton **« Voir sur la carte »** zoome sur la station.
+**3. Lire les 3 stations conseillées.** L'application affiche les 3 stations les plus proches qui ont au moins une borne libre, de la plus proche à la plus éloignée. Pour chacune : l'adresse, une jauge (une case verte par borne libre, une case grise par borne prise), « 3 libres sur 6 », la distance et le temps à pied. Le bouton « Voir sur la carte » zoome sur la station.
 
-En dessous, un encadré fait le bilan de l'arrondissement de la personne : nombre de bornes libres, comparaison avec la moyenne de Paris et nombre de bornes en panne. Si l'adresse est hors de Paris, l'application le signale et n'affiche pas cet encadré.
+En dessous, un encadré fait le bilan de son arrondissement : nombre de bornes libres, comparaison avec la moyenne de Paris et nombre de bornes en panne. Si l'adresse est hors de Paris, l'application le signale et n'affiche pas cet encadré.
 
 ![Recherche d'une adresse et stations conseillées](docs/recherche.png)
 
-**4. Explorer la carte des bornes.** Chaque point est une borne, colorée selon son statut. Après une recherche, la carte zoome sur le quartier : le point bleu est le point de départ, les gros points jaunes sont les 3 stations conseillées. Survoler un point affiche son adresse et son statut. L'interrupteur **« Montrer seulement les bornes libres »** masque les autres.
+**4. Explorer la carte des bornes.** Chaque point est une borne, colorée selon son statut. Après une recherche, la carte zoome sur le quartier : le point bleu est le point de départ, les gros points jaunes sont les 3 stations conseillées. Survoler un point affiche son adresse et son statut. L'interrupteur « Montrer seulement les bornes libres » masque les autres.
 
-**5. Choisir un arrondissement.** La dernière partie montre une carte de Paris : chaque arrondissement est coloré du rose (à éviter) au vert (idéal), avec la part de bornes libres et le nombre de bornes en panne. Le contour noir désigne le meilleur arrondissement du moment ; après une recherche, le contour bleu marque celui de la personne. La phrase au-dessus de la carte résume : le meilleur arrondissement et les 3 à éviter.
+**5. Choisir un arrondissement.** La dernière partie montre une carte de Paris : chaque arrondissement est coloré du rose (à éviter) au vert (idéal), avec la part de bornes libres et le nombre de bornes en panne. Le contour noir désigne le meilleur arrondissement du moment ; après une recherche, le contour bleu marque celui de l'utilisateur. La phrase au-dessus de la carte résume : le meilleur arrondissement et les 3 à éviter.
 
 ![Carte des arrondissements](docs/arrondissements.png)
 
