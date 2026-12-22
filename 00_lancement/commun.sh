@@ -7,7 +7,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_FILE="$ROOT_DIR/logs/$NOM_ETAPE.log"
 mkdir -p "$ROOT_DIR/logs"
 
-# Écrit un message horodaté à l'écran et dans le fichier de log de l'étape
+# Écrit un message court à l'écran, et le même message horodaté dans le fichier de log de l'étape
 log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$NOM_ETAPE] $1" | tee -a "$LOG_FILE"
+    echo "[$NOM_ETAPE] $1"
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$NOM_ETAPE] $1" >> "$LOG_FILE"
 }

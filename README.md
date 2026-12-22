@@ -81,6 +81,7 @@ et le navigateur s'ouvre tout seul. Sinon, il suffit d'ouvrir http://localhost:8
 - **Arrêter** : `Ctrl+C` dans le terminal (le conteneur est supprimé automatiquement).
 - **Avoir des données plus récentes** : arrêter, puis relancer `bash launch.sh`.
 - **Le port 8501 est déjà pris** : `PORT=8600 bash launch.sh`, puis ouvrir http://localhost:8600.
+- **La laisser tourner en arrière-plan** (pour pouvoir fermer le terminal) : `docker compose up -d`, puis `docker compose down` pour l'arrêter.
 
 Les données et les journaux de chaque étape restent sur l'ordinateur, dans `data/` et `logs/`.
 
@@ -206,7 +207,7 @@ L'image (`Dockerfile`) part de `python:3.12-slim-trixie` et installe elle-même 
 
 `start.sh` lance les étapes 1, 2 et 3 reliées par `&&`, pour que chaque étape ne démarre que si la précédente a réussi, puis lance l'interface. Si une étape échoue (réseau coupé, API indisponible) mais que des données existent déjà, il affiche un avertissement et lance quand même l'interface avec les dernières données. S'il n'y en a aucune, il s'arrête avec une erreur.
 
-Chaque étape écrit ses messages à l'écran et dans son journal (`logs/extraction.log`, `nettoyage.log`, `transformation.log`, `interface.log`). Les scripts lancés commencent tous par `set -euo pipefail`, pour s'arrêter à la première erreur.
+Chaque étape affiche un résumé à l'écran et écrit le détail, horodaté, dans son journal (`logs/extraction.log`, `nettoyage.log`, `transformation.log`, `interface.log`). Les scripts lancés commencent tous par `set -euo pipefail`, pour s'arrêter à la première erreur.
 
 Les données sont récupérées une seule fois, au lancement. Nous avions d'abord prévu une mise à jour toutes les 5 minutes, puis nous l'avons retirée, parce qu'elle compliquait beaucoup le code pour un usage où l'on ouvre l'application, on cherche une borne, puis on la ferme. Il n'y a pas non plus d'historique, puisque l'API ne donne que l'état actuel. Ces choix sont expliqués dans le rapport.
 

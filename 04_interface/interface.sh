@@ -14,11 +14,11 @@ if [ ! -f "$ROOT_DIR/data/transformed/repartition.csv" ]; then
     exit 1
 fi
 
-log "Démarrage de l'interface (port $PORT) ..."
+log "Démarrage de l'interface (port $PORT, messages de Streamlit dans logs/interface.log) ..."
 cd "$ROOT_DIR"  # Streamlit lit son thème dans .streamlit/, à la racine du projet
 # exec : Streamlit remplace ce script, il reçoit donc directement le Ctrl+C
 exec streamlit run 04_interface/app.py \
     --server.address=0.0.0.0 \
     --server.port="$PORT" \
     --server.headless=true \
-    --browser.gatherUsageStats=false
+    --browser.gatherUsageStats=false >> "$LOG_FILE" 2>&1

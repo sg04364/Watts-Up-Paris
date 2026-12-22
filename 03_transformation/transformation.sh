@@ -14,8 +14,12 @@ if [ ! -f "$ROOT_DIR/data/clean/bornes.csv" ]; then
 fi
 
 log "Transformation des données nettoyées ..."
-if ! python "$ROOT_DIR/03_transformation/transformation.py" "$ROOT_DIR/data/clean/bornes.csv" "$ROOT_DIR/data/transformed" 2>&1 | tee -a "$LOG_FILE"; then
-    log "ERREUR : la transformation a échoué (voir ci-dessus)"
+# Le détail (répartition des statuts, fichiers écrits) va dans logs/transformation.log ; à l'écran, un résumé
+if ! python "$ROOT_DIR/03_transformation/transformation.py" "$ROOT_DIR/data/clean/bornes.csv" "$ROOT_DIR/data/transformed" >> "$LOG_FILE" 2>&1; then
+    tail -n 5 "$LOG_FILE" >&2
+    log "ERREUR : la transformation a échoué (détail ci-dessus et dans logs/transformation.log)"
     exit 1
 fi
-log "OK : données prêtes à afficher dans data/transformed/"
+nb_stations=$(($(wc -l < "$ROOT_DIR/data/transformed/stations.csv") - 1))
+nb_zones=$(($(wc -l < "$ROOT_DIR/data/transformed/arrondissements.csv") - 1))
+log "OK : $nb_stations stations et $nb_zones arrondissements, dans data/transformed/"

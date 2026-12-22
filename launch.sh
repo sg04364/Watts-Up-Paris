@@ -18,12 +18,14 @@ mkdir -p data logs
 HOST_UID="$(id -u)"
 HOST_GID="$(id -g)"
 export HOST_UID HOST_GID  # lus par docker-compose.yml
+export COMPOSE_MENU=false   # pas de menu interactif de Docker en bas du terminal
 
 # 3. Dès que l'interface répond, on ouvre le navigateur (s'il y en a un sur la machine)
 ouvrir_navigateur() {
     for _ in $(seq 1 120); do
         if curl -fs "$URL/_stcore/health" > /dev/null 2>&1; then
-            echo "[launch] Watt's Up Paris est prête : $URL (Ctrl+C pour arrêter)"
+            echo "[launch] Watt's Up Paris est prête : $URL"
+            echo "[launch] Pour arrêter : Ctrl+C"
             if command -v xdg-open > /dev/null 2>&1; then xdg-open "$URL" > /dev/null 2>&1 || true  # Linux
             elif command -v open > /dev/null 2>&1; then open "$URL" || true                       # macOS
             elif command -v cmd.exe > /dev/null 2>&1; then cmd.exe /c start "" "$URL" || true      # Windows
@@ -36,5 +38,5 @@ ouvrir_navigateur() {
 ouvrir_navigateur &
 
 # 4. Le conteneur : tout le pipeline tourne dedans. À l'arrêt (Ctrl+C), on fait le ménage.
-trap 'docker compose down > /dev/null 2>&1 || true' EXIT
-docker compose up
+trap 'docker compose down > /dev/null 2>&1 || true; echo "[launch] Application arrêtée."' EXIT
+docker compose up --no-log-prefix

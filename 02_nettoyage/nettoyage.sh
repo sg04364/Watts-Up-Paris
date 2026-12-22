@@ -14,8 +14,12 @@ if [ ! -f "$ROOT_DIR/data/raw/belib.csv" ]; then
 fi
 
 log "Nettoyage des données brutes ..."
-if ! python "$ROOT_DIR/02_nettoyage/nettoyage.py" "$ROOT_DIR/data/raw/belib.csv" "$ROOT_DIR/data/clean/bornes.csv" 2>&1 | tee -a "$LOG_FILE"; then
-    log "ERREUR : le nettoyage a échoué (voir ci-dessus)"
+# Le détail (lignes lues, écartées, écrites) va dans logs/nettoyage.log ; à l'écran, un résumé
+if ! python "$ROOT_DIR/02_nettoyage/nettoyage.py" "$ROOT_DIR/data/raw/belib.csv" "$ROOT_DIR/data/clean/bornes.csv" >> "$LOG_FILE" 2>&1; then
+    tail -n 5 "$LOG_FILE" >&2
+    log "ERREUR : le nettoyage a échoué (détail ci-dessus et dans logs/nettoyage.log)"
     exit 1
 fi
-log "OK : données nettoyées dans data/clean/bornes.csv"
+nb_bruts=$(($(wc -l < "$ROOT_DIR/data/raw/belib.csv") - 1))
+nb_propres=$(($(wc -l < "$ROOT_DIR/data/clean/bornes.csv") - 1))
+log "OK : $nb_propres points de recharge gardés sur $nb_bruts, dans data/clean/bornes.csv"

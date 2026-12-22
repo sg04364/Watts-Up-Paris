@@ -47,4 +47,4 @@ derniere_maj=$(tail -n +2 "$TMP_FILE" | cut -d ';' -f 4 | sort | tail -1)
 #    (chmod 644 : mktemp crée le fichier lisible par son seul propriétaire)
 mv "$TMP_FILE" "$OUTPUT_PATH"
 chmod 644 "$OUTPUT_PATH"
-log "OK : $((nb_lignes - 1)) lignes enregistrées dans $OUTPUT_PATH (dernier changement d'état : $derniere_maj)"
+log "OK : $((nb_lignes - 1)) points de recharge téléchargés (dernier changement d'état : $derniere_maj)"
