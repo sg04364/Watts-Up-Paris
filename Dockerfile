@@ -43,5 +43,10 @@ COPY 04_interface/ ./04_interface/
 # L'interface écoute sur le port 8501
 EXPOSE 8501
 
+# Toutes les 30 s, Docker vérifie que l'interface répond (« docker ps » affiche alors healthy ou unhealthy).
+# --start-period : le temps de récupérer et préparer les données avant le premier contrôle.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fs http://localhost:8501/_stcore/health || exit 1
+
 # Au démarrage du conteneur : tout le pipeline (récupération → nettoyage → transformation → interface)
 CMD ["bash", "00_lancement/start.sh"]

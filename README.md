@@ -1,8 +1,12 @@
 <img src="docs/entete.svg" alt="Watt's Up Paris" width="100%">
 
+[![Tests sur Ubuntu](https://github.com/sg04364/Watts-Up-Paris/actions/workflows/deploiement-ubuntu.yml/badge.svg)](https://github.com/sg04364/Watts-Up-Paris/actions/workflows/deploiement-ubuntu.yml)
+
 Projet du cours d'ingénierie de code\
 M2 MoSEF - Université Paris 1 Panthéon-Sorbonne\
 **Solène Gaillot & Valérie Kessavane**
+
+**Où se brancher maintenant à Paris ?** Watt's Up Paris montre en un coup d'œil les bornes de recharge Belib' libres autour d'une adresse, à partir des données ouvertes de la Ville.
 
 **Lancer l'application en une ligne**, avec seulement Git et Docker (détails dans la partie 2) :
 
@@ -43,7 +47,7 @@ Dans les deux cas, il faut une connexion internet au lancement, pour télécharg
 | | macOS | Linux (Ubuntu) | Windows 10 / 11 |
 | --- | --- | --- | --- |
 | **Git** | déjà installé (sinon `xcode-select --install`) | `sudo apt install git` | [Git for Windows](https://git-scm.com/download/win), qui fournit aussi Git Bash, bash et curl |
-| **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd), sauf variante PowerShell du §2.4 |
+| **Terminal à utiliser** | Terminal | Terminal | **Git Bash** (pas PowerShell ni cmd) |
 | **Docker** (lancement avec Docker) | [Docker Desktop](https://www.docker.com/products/docker-desktop/) | `sudo apt install docker.io docker-compose-v2`, puis `sudo usermod -aG docker $USER` et se reconnecter | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (avec WSL 2) |
 | **uv** (seulement pour le lancement sans Docker) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` | dans PowerShell : `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
 
@@ -107,19 +111,6 @@ uv run bash 03_transformation/transformation.sh               # étape 3 : trans
 uv run bash 04_interface/interface.sh                         # étape 4 : interface
 ```
 
-**Windows sans Git Bash (PowerShell)** : les scripts bash ne tournent pas dans PowerShell, on lance donc chaque étape à la main, depuis le dossier du projet :
-
-```powershell
-uv sync
-mkdir -Force data\raw, data\clean, data\transformed, logs
-curl.exe -sSf -o data\raw\belib.csv "https://opendata.paris.fr/api/explore/v2.1/catalog/datasets/belib-points-de-recharge-pour-vehicules-electriques-disponibilite-temps-reel/exports/csv"
-uv run python 02_nettoyage\nettoyage.py data\raw\belib.csv data\clean\bornes.csv
-uv run python 03_transformation\transformation.py data\clean\bornes.csv data\transformed
-uv run streamlit run 04_interface\app.py
-```
-
-Il faut bien écrire `curl.exe` (et non `curl`, qui dans PowerShell désigne une autre commande). Cette variante saute les contrôles et les journaux des scripts bash, elle ne sert donc que de solution de secours.
-
 ### 2.5 En cas de problème
 
 | Message | Solution |
@@ -176,18 +167,7 @@ Watts-Up-Paris/
 ├── 03_transformation/
 │   ├── transformation.sh   # étape 3 : lance transformation.py
 │   └── transformation.py   # transformation (pandas)
-├── 04_interface/
-│   ├── interface.sh        # étape 4 : lance Streamlit
-│   ├── app.py              # assemble les 4 parties de la page
-│   ├── entete.py           # en-tête : part de bornes libres, barre des statuts
-│   ├── recherche.py        # recherche : 3 stations conseillées, bilan du quartier
-│   ├── carte_bornes.py     # carte de toutes les bornes
-│   ├── carte_arrondissements.py   # carte des arrondissements
-│   ├── donnees.py          # lecture des fichiers de data/transformed/
-│   ├── affichage.py        # couleurs et petits outils d'affichage partagés
-│   ├── geo.py              # recherche d'adresse, distances, stations proches
-│   ├── carte_paris.json    # contours fixes des arrondissements
-│   └── style.css           # mise en forme de la page
+├── 04_interface/          # étape 4 : interface.sh, app.py, un fichier par partie de la page, geo.py (adresse, distances)
 ├── .streamlit/config.toml  # thème Streamlit
 ├── .github/workflows/      # test automatique sur Ubuntu
 ├── docs/                   # en-tête, questions, schéma du pipeline et captures du README
@@ -201,7 +181,7 @@ Watts-Up-Paris/
 
 L'image (`Dockerfile`) part de `python:3.12-slim-trixie` et installe elle-même `bash` et `curl`, parce que le shell d'une image n'est pas forcément bash et que cette image n'a pas curl. Elle installe ensuite les bibliothèques avec `uv sync --frozen`, aux versions exactes de `uv.lock`, puis copie le code et lance `00_lancement/start.sh`. Tout le pipeline tourne donc dans le conteneur, sans dépendre des outils de la machine.
 
-`docker-compose.yml` relie le port 8501 du conteneur à celui de l'ordinateur et partage les dossiers `data/` et `logs/`, pour qu'on puisse ouvrir les fichiers de chaque étape après coup.
+`docker-compose.yml` relie le port 8501 du conteneur à celui de l'ordinateur et partage les dossiers `data/` et `logs/`, pour qu'on puisse ouvrir les fichiers de chaque étape après coup. Docker vérifie aussi toutes les 30 secondes que l'interface répond (`HEALTHCHECK` du `Dockerfile`) : `docker ps` affiche alors `healthy`.
 
 ### 3.3 L'enchaînement des étapes : `00_lancement/start.sh`
 
@@ -211,36 +191,25 @@ Chaque étape affiche un résumé à l'écran et écrit le détail, horodaté, d
 
 Les données sont récupérées une seule fois, au lancement. Nous avions d'abord prévu une mise à jour toutes les 5 minutes, puis nous l'avons retirée, parce qu'elle compliquait beaucoup le code pour un usage où l'on ouvre l'application, on cherche une borne, puis on la ferme. Il n'y a pas non plus d'historique, puisque l'API ne donne que l'état actuel. Ces choix sont expliqués dans le rapport.
 
-### 3.4 Étape 1 : extraction (`01_extraction/extraction.sh`)
+### 3.4 Les quatre étapes
 
-**Entrée** : l'API Paris Data. **Sortie** : `data/raw/belib.csv`.
+| Étape | Lancée par | Entrée → sortie | Ce qu'elle fait |
+| --- | --- | --- | --- |
+| 1. Extraction | `01_extraction/extraction.sh` (bash) | API Paris Data → `data/raw/belib.csv` | télécharge le CSV avec `curl` dans un fichier temporaire, vérifie qu'il est valide, puis remplace l'ancien : un téléchargement raté n'écrase jamais de bonnes données |
+| 2. Nettoyage | `02_nettoyage/nettoyage.sh` → `nettoyage.py` (pandas) | `data/raw/belib.csv` → `data/clean/bornes.csv` | supprime les doublons, sépare les coordonnées en `lat` et `lon`, passe les dates en heure de Paris, ramène les statuts à quatre, écarte les points sans coordonnées |
+| 3. Transformation | `03_transformation/transformation.sh` → `transformation.py` (pandas) | `data/clean/bornes.csv` → 4 fichiers dans `data/transformed/` | calcule la répartition des statuts, regroupe les bornes d'une même adresse en stations, et donne à chaque arrondissement un score : part de bornes libres − part de bornes en panne |
+| 4. Interface | `04_interface/interface.sh` → Streamlit | `data/transformed/` → la page http://localhost:8501 | affiche les quatre parties de la page ; `geo.py` cherche l'adresse (API de l'IGN) et les 3 stations libres les plus proches, à vol d'oiseau |
 
-C'est le module écrit entièrement en bash. Il télécharge l'export CSV avec `curl --fail --max-time 60` dans un fichier temporaire, vérifie que le fichier contient bien la colonne `id_pdc` et plus d'une ligne, puis remplace l'ancien fichier avec `mv`. Un téléchargement raté n'écrase donc jamais de bonnes données. Le script affiche aussi la date du dernier changement d'état dans les données, pour savoir de quand elles datent vraiment.
+L'étape 3 écrit un fichier par partie de la page, pour que l'interface n'ait presque rien à calculer :
 
-### 3.5 Étape 2 : nettoyage (`02_nettoyage/`)
-
-**Entrée** : `data/raw/belib.csv`. **Sortie** : `data/clean/bornes.csv`.
-
-`nettoyage.py` lit le CSV avec pandas, supprime les doublons, sépare les coordonnées en deux colonnes `lat` et `lon`, passe les dates en heure de Paris et ramène les statuts à quatre (Disponible, Occupée, En maintenance, Autre). Il écarte les points sans coordonnées, qu'on ne peut pas placer sur une carte : quelques dizaines selon les jours, surtout des bornes pas encore installées.
-
-### 3.6 Étape 3 : transformation (`03_transformation/`)
-
-**Entrée** : `data/clean/bornes.csv`. **Sortie** : quatre fichiers dans `data/transformed/`, un par partie de la page.
-
-| Fichier | Contenu | Utilisé pour |
+| Fichier de `data/transformed/` | Contenu | Utilisé pour |
 | --- | --- | --- |
 | `repartition.csv` | nombre et part des bornes par statut | l'en-tête |
 | `bornes.csv` | une ligne par borne : position, adresse, statut | la carte des bornes |
-| `stations.csv` | une ligne par station (bornes à la même adresse) : bornes au total, libres, en panne | la recherche des stations proches |
+| `stations.csv` | une ligne par station : bornes au total, libres, en panne | la recherche des stations proches |
 | `arrondissements.csv` | une ligne par arrondissement : part de bornes libres, part en panne, score | la carte des arrondissements |
 
-Le score d'un arrondissement vaut `part de bornes libres − part de bornes en panne`. Les 1er à 4e arrondissements sont regroupés en « Centre », comme dans les données de la Ville, ce qui fait 17 zones.
-
-### 3.7 Étape 4 : interface (`04_interface/`)
-
-**Entrée** : `data/transformed/`. **Sortie** : la page http://localhost:8501.
-
-`interface.sh` lance Streamlit. La page a quatre parties, et chacune a son fichier (`entete.py`, `recherche.py`, `carte_bornes.py`, `carte_arrondissements.py`). `app.py` ne fait que les assembler. `geo.py` s'occupe des calculs : la recherche d'adresse avec l'API de géocodage de l'IGN, la distance à vol d'oiseau (formule de haversine) et les 3 stations libres les plus proches.
+Les 1er à 4e arrondissements sont regroupés en « Centre », comme dans les données de la Ville, ce qui fait 17 zones.
 
 ---
 
