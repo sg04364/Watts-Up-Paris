@@ -8,6 +8,8 @@ M2 MoSEF - Université Paris 1 Panthéon-Sorbonne\
 
 **Où se brancher maintenant à Paris ?** Watt's Up Paris montre en un coup d'œil les bornes de recharge Belib' libres autour d'une adresse, à partir des données ouvertes de la Ville.
 
+Le rapport du projet (problématique et réponse apportée par l'application) : [docs/rapport.pdf](docs/rapport.pdf).
+
 **Lancer l'application en une ligne**, avec seulement Git et Docker (détails dans la partie 2) :
 
 ```bash
